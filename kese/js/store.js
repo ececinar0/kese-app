@@ -45,6 +45,7 @@ export function migrate(s) {
     if (!out.flows.some(f => f.cat === 'burs')) out.cats = out.cats.filter(c => c.id !== 'burs');
     for (const c of e.cats.filter(c => c.type === 'income')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);
   }
+  if (!s.totInst) { for (const c of out.cards) for (const t of Object.values(c.totals || {})) t.inst = true; out.totInst = true; } // yazılan toplam taksitleri de kapsar
   if (!out.accounts.length) out.accounts = e.accounts;
   for (const c of e.cats.filter(c => c.type === 'system')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);
   for (const h of e.settings.home) if (!out.settings.home.some(x => x.id === h.id)) out.settings.home.push(h);

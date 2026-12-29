@@ -87,8 +87,8 @@ export function accrue({ bal, min, pays, cut, due, next, r, late, flat }) {
   seg(next);
   return r2(i);
 }
-/** Kaydın aylık toplamdaki yeri: 'add' üstüne eklenir, 'in' yazılan toplamın içindedir, 'off' toplama katılmaz. */
-export const place = (e, T, m, kind) => { if (kind === 'spend') return e.off ? 'off' : T && e.mode === 'in' ? 'in' : 'add'; const o = e.out?.[m]; return o === 'off' ? 'off' : T && (o ?? (kind === 'flow' ? T.prev : T.inst)) ? 'in' : 'add'; };
+/** Kaydın aylık toplamdaki yeri: 'add' eklenir, 'in' yazılan toplamın içindedir (yeniden eklenmez), 'off' toplam yazılmamış ayda sayılmaz. */
+export const place = (e, T, m, kind) => { const o = e.out?.[m], off = kind === 'spend' ? !!e.off : o === 'off'; if (!T) return off ? 'off' : 'add'; return off || (kind === 'spend' ? e.mode === 'in' : o ?? (kind === 'flow' ? T.prev : T.inst)) ? 'in' : 'add'; };
 /** Kartın ekstre ekstre defteri. Gerçek ekstre girilen aylarda gerçek değer esas alınır, tahmin yanında saklanır. */
 export function cardLedger(S, c, upto, today) {
   const b = c.base, rows = [], last = upto < addM(b.m, 1) ? addM(b.m, 1) : upto;
@@ -265,7 +265,7 @@ export class Calc {
       for (const i of S.insts) if (i.cardId === c.id) for (const p of instPlan(i, c)) if (p.m === m) add('inst', { cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m) }, i);
       if (!r) continue;
       const u0 = r.real && r.detailless ? 0 : r2((r.unbilled0 || 0) - sum(r.entries.filter(e => e.date < c.base.date), e => e.amount));
-      if (u0 > 0) out.push({ cat: 'detaysiz', amount: u0, name: 'Kart eklenirken yazılan harcama', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
+      if (u0 > 0 && !T?.prev) out.push({ cat: 'detaysiz', amount: u0, name: 'Kart eklenirken yazılan harcama', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
       if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${nm} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
       if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${nm} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
     }
