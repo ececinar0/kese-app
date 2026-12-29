@@ -142,13 +142,13 @@ export function cardLedger(S, c, upto, today) {
   const future = sum(insts.filter(i => i.m > L.m && !(N?.total?.inst && i.m === N.m)), i => i.amount);
   return { rows, by: Object.fromEntries(rows.map(r => [r.m, r])), last: L, next: N, stmtLeft: r2(L.bal - L.actual), unbilled: upTo, debt: r2(L.bal - L.actual + upTo), future, all: r2(L.bal - L.actual + upTo + future) };
 }
-/** Ekstredeki rakamlardan oran tahmini. Eksik alanlar için null döner. */
-export function estimateRates({ prev, paid, spend, bal, interest, tax, min, days = 30, taxRate = 30 }) {
-  const has = x => Number.isFinite(x), carry = r2(prev - paid), out = { carry, rate: null, taxRate: null, minRate: null, interest: null, tax: null };
-  if (has(min) && bal > 0) out.minRate = r2(min / bal * 100);
-  let i = interest, t = tax;
-  if (!has(i)) { const extra = r2(bal - carry - spend); if (has(t)) i = r2(extra - t); else if (has(extra)) { i = r2(extra / (1 + taxRate / 100)); t = r2(extra - i); } }
-  if (has(i) && carry > 0 && i >= 0) { out.interest = i; out.rate = r2(i / carry * 100 * 30 / (days || 30)); if (has(t)) { out.tax = t; out.taxRate = i > 0 ? r2(t / i * 100) : null; } }
+/** Ekstredeki tutarlardan oranlar. d1: kesim→son ödeme, d2: son ödeme→yeni kesim gün sayısı (accrue() ile aynı kural).
+ *  Gecikme oranı ancak ekstrede gecikme faizi varsa hesaplanır; yoksa alışveriş + 0,30 puan (TCMB üst oranları arasındaki fark) alınır. */
+export function solveRates({ prev, paid, interest, tax, bal, min, prevMin, late, d1, d2 }) {
+  const out = { rate: null, lateRate: null, lateEst: true, taxRate: null, minRate: null }, U = r2((prev || 0) - (paid || 0)), short = late > 0 ? Math.min(U, Math.max(0, r2((prevMin || 0) - (paid || 0)))) : 0;
+  if (bal > 0 && min > 0 && min <= bal) { const p = min / bal * 100, k = [20, 30, 40].find(x => Math.abs(x - p) < .3); out.minRate = k ?? r2(p); }
+  const base = U * d1 + (U - short) * d2;
+  if (interest > 0 && U > 0 && base > 0) { out.rate = r2(interest * 3000 / base); out.lateRate = r2(out.rate + .3); if (short > 0 && d2 > 0) { out.lateRate = r2(late * 3000 / (short * d2)); out.lateEst = false; } if (tax > 0) out.taxRate = r2(tax / (interest + (late || 0)) * 100); }
   return out;
 }
 

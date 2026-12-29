@@ -62,7 +62,11 @@ test('kişi borcu: özel plan, kısmi ödeme, gecikme, faiz paylaşımı', () =>
   assert.equal(E.carryInterest([1000], [500, 0], 10).rest, 550);
 });
 test('oran tahmini', () => {
-  assert.deepEqual(E.estimateRates({ prev: 10000, paid: 2000, spend: 500, bal: 8916, min: 1783.2 }), { carry: 8000, rate: 4, taxRate: 30, minRate: 20, interest: 320, tax: 96 });
+const x = E.solveRates({ prev: 30000, paid: 10000, interest: 850, tax: 255, bal: 26000, min: 7800, d1: 10, d2: 20 }); assert.deepEqual([x.rate, x.lateRate, x.lateEst, x.taxRate, x.minRate], [4.25, 4.55, true, 30, 30]);
+  // Asgarinin ödenmediği ay: motorun ürettiği faizden oranlar geri bulunur (15.000 borç, asgari 6.000, ödenen 2.000)
+  const cut = '2027-01-05', due = '2027-01-15', next = '2027-02-05', d1 = 10, d2 = 21, B = 13000, sh = 4000, a = B * 4 / 3000 * d1 + (B - sh) * 4 / 3000 * d2, l = sh * 4.6 / 3000 * d2;
+  assert.equal(E.accrue({ bal: 15000, min: 6000, pays: [{ date: due, amount: 2000 }], cut, due, next, r: 4, late: 4.6 }), U.r2(a + l));
+  const y = E.solveRates({ prev: 15000, paid: 2000, prevMin: 6000, interest: a, late: l, d1, d2 }); assert.deepEqual([y.rate, y.lateRate, y.lateEst], [4, 4.6, false]);
   const r = E.impliedRate(1000, 100, 12); assert.ok(Math.abs(100 * (1 - (1 + r) ** -12) / r - 1000) < 1e-6);
 });
 test('TCMB dilimi ayın tarifesine göre seçilir', () => { const S = st(), c = card({ rateMode: 'tcmb' }); assert.equal(E.rateFor(S, c, '2026-12', 35000).r, 3.58); assert.equal(E.rateFor(S, c, '2027-01', 35000).r, 3.08); });
