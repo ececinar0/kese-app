@@ -31,6 +31,9 @@ export const choose = (title, options, note = '') => new Promise(ok => {
 });
 export const confirmBox = (title, note, yes = 'Sil', cls = 'bad') => choose(title, [[true, yes, '', cls], [false, 'Vazgeç']], esc(note)).then(v => v === true);
 
+/** Şifre kutusuna Göster/Gizle düğmesi ekler */
+export const eye = input => `<span class="pw">${input}<button type="button" data-eye aria-label="Yazdığımı göster">Göster</button></span>`;
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-eye]'); if (!b) return; const i = b.previousElementSibling, on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? 'Gizle' : 'Göster'; b.setAttribute('aria-label', on ? 'Yazdığımı gizle' : 'Yazdığımı göster'); });
 /** Alan türleri: text, money, num, date, month, select, seg, check, color, pass, area, rows, info */
 export function form({ title, fields, value = {}, save, del, delLabel = 'Sil', saveLabel = 'Kaydet', live, wide, extra }) {
   const v = { ...value }, id = uid();
@@ -46,7 +49,7 @@ export function form({ title, fields, value = {}, save, del, delLabel = 'Sil', s
     if (f.t === 'rows' || f.t === 'lines') return `<div class="rows" data-rows="${f.k}"></div>`;
     if (f.t === 'money' || f.t === 'num') return `<input ${a} inputmode="decimal" autocomplete="off" value="${esc(fmt(f, x))}" placeholder="${esc(f.ph || (f.t === 'money' ? '0,00' : ''))}">`;
     const T = { date: 'date', month: 'month', color: 'color', pass: 'password', email: 'email' }[f.t] || 'text';
-    return `<input ${a} type="${T}" value="${esc(x)}" placeholder="${esc(f.ph || '')}" ${f.t === 'pass' ? `autocomplete="${f.ac || 'new-password'}"${f.num ? ' inputmode="numeric"' : ''}` : 'autocomplete="off"'} ${T === 'month' ? 'pattern="[0-9]{4}-[0-9]{2}"' : ''} maxlength="${f.t === 'pass' ? 128 : 120}">`;
+    const I = `<input ${a} type="${T}" value="${esc(x)}" placeholder="${esc(f.ph || '')}" ${f.t === 'pass' ? `autocomplete="${f.ac || 'new-password'}" autocapitalize="off" autocorrect="off"${f.num ? ' inputmode="numeric"' : ''}` : 'autocomplete="off"'} ${T === 'month' ? 'pattern="[0-9]{4}-[0-9]{2}"' : ''} maxlength="${f.t === 'pass' ? 128 : 120}">`; return f.t === 'pass' ? eye(I) : I;
   };
   const one = (f, i) => f.t === 'info' ? `<div class="fi" data-f="${i}"></div>` : `<div class="fd${f.half ? ' half' : ''}" data-f="${i}">${f.t === 'check' ? '' : f.t === 'seg' || f.t === 'rows' || f.t === 'lines' ? `<span class="lb">${esc(f.l)}</span>` : `<label for="${id}${f.k}">${esc(f.l)}</label>`}${inp(f)}${f.h ? `<small>${f.h}</small>` : ''}</div>`, adv = fields.some(f => f.adv);
   const el = h(`<form novalidate>${fields.map((f, i) => f.adv ? '' : one(f, i)).join('')}${adv ? `<details class="adv"><summary>Diğer ayarlar</summary><div class="ag">${fields.map((f, i) => f.adv ? one(f, i) : '').join('')}</div></details>` : ''}<div class="live"></div><p class="err" role="alert"></p><div class="acts">${del ? `<button type="button" class="btn ghost${delLabel === 'Geri' ? '' : ' bad'}" data-del>${delLabel}</button>` : ''}${extra ? `<button type="button" class="btn ghost" data-ex>${extra.label}</button>` : ''}<button class="btn pri">${saveLabel}</button></div></form>`);

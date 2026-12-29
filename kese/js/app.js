@@ -1,6 +1,6 @@
 // Açılış, kilit, yönlendirme ve genel eylemler.
 import * as store from './store.js'; import { app, commit, recalc, today, dropUndo } from './state.js'; import * as V from './views.js'; import { A, scOpen } from './forms.js';
-import { icon, btn, toast, form, sheet, choose, confirmBox, closeAll, h } from './ui.js'; import { bindCharts } from './charts.js'; import * as io from './io.js';
+import { icon, btn, toast, form, sheet, choose, confirmBox, closeAll, h, eye } from './ui.js'; import { bindCharts } from './charts.js'; import * as io from './io.js';
 import * as cloud from './cloud.js'; import * as E from './engine.js'; import { esc, ym, addM, mName, clone, r2, num, dTxt, parseNum, iso } from './util.js';
 const root = document.getElementById('app'), ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 let hiddenAt = 0, busy = false, day = today(), locked = true;
@@ -52,9 +52,9 @@ function realize(S) { const t = today(); let n = 0; for (const f of S.flows) if 
 const gate = (body, title = 'Kese') => { root.innerHTML = `<div class="gate"><img src="icons/icon-192.png" alt="" width="72" height="72"><h1>${title}</h1>${body}</div>`; };
 function lockScreen() {
   locked = true; app.S = app.k = null; store.lock(); closeAll();
-  gate(`<form><label for="p">PIN</label><input id="p" type="password" ${ls.get('kese-num') === '1' ? 'inputmode="numeric"' : ''} autocomplete="current-password" required><p class="err" role="alert"></p><button class="btn pri">Aç</button></form><button type="button" class="btn ghost sm" data-a="forgot" data-x="[]">PIN'imi unuttum</button>`);
+  gate(`<form><label for="p">PIN</label>${eye(`<input id="p" type="password" ${ls.get('kese-num') === '1' ? 'inputmode="numeric"' : ''} autocomplete="current-password" autocapitalize="off" autocorrect="off" required>`)}<p class="err" role="alert"></p><button class="btn pri">Aç</button></form><button type="button" class="btn ghost sm" data-a="forgot" data-x="[]">PIN'imi unuttum</button>`);
   const f = root.querySelector('form'), p = f.querySelector('input'), er = f.querySelector('.err'); p.focus();
-  f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Açılıyor'; er.textContent = ''; try { await start(await store.unlock(p.value)); } catch (x) { er.textContent = x.message; p.value = ''; p.focus(); } finally { b.disabled = false; b.textContent = 'Aç'; } };
+  f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('.pri'); b.disabled = true; b.textContent = 'Açılıyor'; er.textContent = ''; try { await start(await store.unlock(p.value)); } catch (x) { er.textContent = x.message; p.value = ''; p.focus(); } finally { b.disabled = false; b.textContent = 'Aç'; } };
 }
 A.forgot = async () => { const r = await choose('PIN unutuldu', [...(cloud.enabled() ? [['login', 'E-postayla giriş yap', 'Kayıtların hesabından gelir, yeni PIN belirlersin.']] : []), ['restore', 'Kayıt dosyası aç'], ['wipe', 'Her şeyi sil ve baştan başla', '', 'bad']], 'PIN olmadan kayıtlar açılamaz.'); if (r === 'login') A.login(); if (r === 'restore') firstRestore(); if (r === 'wipe') A.wipe(); };
 let seed = null;
