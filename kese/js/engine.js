@@ -251,7 +251,7 @@ export class Calc {
       return [row({ c, r }, r.bal, r.past ? r.paid : r.actual + r.pend, r.past || (r.actual > 0 && r.pend <= 0))]; });
     const exp = this.events.filter(e => e.bm === m && e.dir < 0 && ['expense', 'loan', 'pay'].includes(e.kind)).map(e => row({ e }, e.planned, e.actual ?? e.planned, e.status === 'done'));
     const tot = l => ({ debt: r2(sum(l, x => x.debt)), pay: r2(sum(l, x => x.pay)), left: r2(sum(l, x => x.left)) });
-    return { cards, exp, card: tot(cards), expense: tot(exp), all: tot([...cards, ...exp]) };
+    return { cards, exp, min: r2(sum(cards, x => x.r.min)), card: tot(cards), expense: tot(exp), all: tot([...cards, ...exp]) };
   }
   forecast(n, from = this.cur) { this._f ||= {}; const out = []; const orig = this.month.bind(this); // zinciri tek geçişte hesapla
     const memo = {}; this.month = m => memo[m] ||= orig(m);
