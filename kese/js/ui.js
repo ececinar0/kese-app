@@ -49,7 +49,7 @@ export function form({ title, fields, value = {}, save, del, delLabel = 'Sil', s
     return `<input ${a} type="${T}" value="${esc(x)}" placeholder="${esc(f.ph || '')}" ${f.t === 'pass' ? `autocomplete="${f.ac || 'new-password'}"${f.num ? ' inputmode="numeric"' : ''}` : 'autocomplete="off"'} ${T === 'month' ? 'pattern="[0-9]{4}-[0-9]{2}"' : ''} maxlength="${f.t === 'pass' ? 128 : 120}">`;
   };
   const one = (f, i) => f.t === 'info' ? `<div class="fi" data-f="${i}"></div>` : `<div class="fd${f.half ? ' half' : ''}" data-f="${i}">${f.t === 'check' ? '' : f.t === 'seg' || f.t === 'rows' ? `<span class="lb">${esc(f.l)}</span>` : `<label for="${id}${f.k}">${esc(f.l)}</label>`}${inp(f)}${f.h ? `<small>${f.h}</small>` : ''}</div>`, adv = fields.some(f => f.adv);
-  const el = h(`<form novalidate>${fields.map((f, i) => f.adv ? '' : one(f, i)).join('')}${adv ? `<details class="adv"><summary>Diğer ayarlar</summary><div class="ag">${fields.map((f, i) => f.adv ? one(f, i) : '').join('')}</div></details>` : ''}<div class="live"></div><p class="err" role="alert"></p><div class="acts">${del ? `<button type="button" class="btn ghost bad" data-del>${delLabel}</button>` : ''}${extra ? `<button type="button" class="btn ghost" data-ex>${extra.label}</button>` : ''}<button class="btn pri">${saveLabel}</button></div></form>`);
+  const el = h(`<form novalidate>${fields.map((f, i) => f.adv ? '' : one(f, i)).join('')}${adv ? `<details class="adv"><summary>Diğer ayarlar</summary><div class="ag">${fields.map((f, i) => f.adv ? one(f, i) : '').join('')}</div></details>` : ''}<div class="live"></div><p class="err" role="alert"></p><div class="acts">${del ? `<button type="button" class="btn ghost${delLabel === 'Geri' ? '' : ' bad'}" data-del>${delLabel}</button>` : ''}${extra ? `<button type="button" class="btn ghost" data-ex>${extra.label}</button>` : ''}<button class="btn pri">${saveLabel}</button></div></form>`);
   const drawRows = f => {
     const box = el.querySelector(`[data-rows="${f.k}"]`), L = v[f.k], mo = f.by === 'month';
     box.innerHTML = L.map((r, i) => `<div class="rw" data-i="${i}"><input type="${mo ? 'month' : 'date'}" data-c="d" aria-label="${i + 1}. tarih" value="${mo ? r.m : r.date}"><input inputmode="decimal" data-c="a" aria-label="${i + 1}. tutar" value="${r.amount == null ? '' : num(r.amount)}" placeholder="Tutar"><button type="button" class="icb" data-rm aria-label="Satırı sil">${icon('x')}</button></div>`).join('') + `<div class="rf"><button type="button" class="btn sm" data-ad>Satır ekle</button><span>Toplam <b>${tl(sum(L, r => r.amount || 0))}</b></span></div>`;
@@ -66,7 +66,7 @@ export function form({ title, fields, value = {}, save, del, delLabel = 'Sil', s
   el.addEventListener('focusout', e => { const f = fields.find(f => f.k === e.target.name); if (f?.t === 'money' && Number.isFinite(v[f.k])) e.target.value = num(v[f.k]); });
   fields.filter(f => f.t === 'rows').forEach(drawRows); sync();
   const d = sheet(title, el, { wide }), err = m => { el.querySelector('.err').textContent = m || ''; };
-  const run = async fn => { err('');
+  const run = async (fn, skip) => { err(''); if (!skip)
     for (const f of fields) {
       if (!f.k || (f.show && !f.show(v))) continue; const x = v[f.k], n = f.t === 'money' || f.t === 'num';
       const bad = n && Number.isNaN(x) ? 'geçerli bir sayı olmalı' : f.req && (x == null || String(x).trim() === '' || (f.t === 'rows' && !x.length)) ? 'gerekli' : n && x != null && f.min !== undefined && x < f.min ? `en az ${f.min} olmalı` : n && x != null && f.max !== undefined && x > f.max ? `en çok ${f.max} olabilir` : f.int && x != null && !Number.isInteger(x) ? 'tam sayı olmalı' : (f.t === 'month' && x && !/^\d{4}-(0[1-9]|1[0-2])$/.test(x)) ? 'YYYY-AA biçiminde olmalı' : f.t === 'rows' && x.some(r => !(r.date || r.m) || !(r.amount >= 0)) ? 'satırlarında tarih ve tutar eksik' : '';
@@ -77,6 +77,6 @@ export function form({ title, fields, value = {}, save, del, delLabel = 'Sil', s
   };
   el.onsubmit = e => { e.preventDefault(); run(save); };
   if (del) el.querySelector('[data-del]').onclick = async () => { if (await del(v) !== false) d.close(); };
-  if (extra) el.querySelector('[data-ex]').onclick = () => run(extra.fn);
+  if (extra) el.querySelector('[data-ex]').onclick = () => run(extra.fn, extra.skip);
   return { d, v, set };
 }
