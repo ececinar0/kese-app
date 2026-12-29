@@ -87,3 +87,7 @@ form>.acts .btn{flex:1}
 .tsum{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}.tsum .hero{margin:0;min-width:0}.tsum .btn{flex:none;margin-bottom:4px}.li em{display:block;font-style:normal;font-weight:600;color:var(--mut)}
 .dot.inc{background:var(--act)}.dot.inc.no{opacity:.25}
 .dot.inc.oth{opacity:.6}
+.pm summary{padding:14px 0}.pm summary>div{flex:1;min-width:0}.pm summary>div>span{display:block;margin-bottom:6px}.pm h3{font-size:15px;margin:18px 0 6px}
+.pg{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:8px;align-items:center}.pg>*{min-width:0;text-align:right;font-size:15px;font-weight:650;overflow-wrap:anywhere}.pg>:first-child{text-align:left}.pg.hd span{flex:none;font-size:13px;font-weight:400;color:var(--mut)}
+.pg .pos{display:inline-flex;align-items:center;gap:3px}.pg .pos svg{width:16px;height:16px}.pg .pi{width:100%;font-size:16px;padding:0 8px}
+.pt{padding:10px 0;border-bottom:1px solid var(--line)}.pt>span{display:block;margin-bottom:6px}.pt.sum>span{font-weight:650}.pt.all{border-bottom:0}

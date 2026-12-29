@@ -95,3 +95,7 @@ test('Diğer = güncellenirken yazılan toplam; dahil edip çıkarmak onu deği�
     return [U.r2(r.spend + r.instAdded), U.r2(U.sum(L, x => x.amount)), L.filter(x => x.cat === 'detaysiz').map(x => x.amount)]; };
   assert.deepEqual(run(50701.33, false), [60691.33, 60691.33, [50701.33]]); assert.deepEqual(run(60691.33, true), [60691.33, 60691.33, [60691.33]]); assert.deepEqual(run(5000, true), [5000, 5000, [5000]]);
 });
+test('Ödeme tablosu: kalan = borç − ödeme, kart ve gider toplamları', () => {
+  const s = st({ cards: [card({ base: { m: '2027-01', date: '2027-01-06', stmt: 10000, cur: 10000 }, plan: { '2027-01': 4000 } })] }), k = new E.Calc(s, T), m = k.cards.k.rows[0].due.slice(0, 7), p = k.planOf(m);
+  assert.deepEqual([p.card.debt, p.card.pay, p.card.left], [10000, 4000, 6000]); assert.equal(p.all.debt, U.r2(p.card.debt + p.expense.debt));
+});

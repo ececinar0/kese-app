@@ -249,6 +249,15 @@ export class Calc {
     const outPlan = r2(expense.plan + loan.plan + card.plan + pay.plan), inPlan = r2(income.plan + recv.plan);
     return { m, ev, income, expense, loan, card, recv, pay, other, open, inPlan, outPlan, inDone: r2(income.done + recv.done), outDone: r2(expense.done + loan.done + card.done + pay.done), close: r2(open + doneNet + pendNet), now: r2(open + doneNet) };
   }
+  /** Ayın ödeme tablosu: kartlar son ödeme ayına göre, giderler tarihine göre. Ödeme = yapılan, yapılmadıysa planlanan; kalan = borç − ödeme. */
+  planOf(m) {
+    const row = (x, debt, pay, done) => ({ ...x, debt: r2(debt), pay: r2(pay), left: r2(Math.max(0, debt - pay)), done });
+    const cards = this.S.cards.flatMap(c => { const r = this.cards[c.id].rows.find(r => ym(r.due) === m); if (!r || (r.bal <= 0 && !r.actual)) return [];
+      return [row({ c, r }, r.bal, r.past ? r.paid : r.actual + r.pend, r.past || (r.actual > 0 && r.pend <= 0))]; });
+    const exp = this.events.filter(e => e.bm === m && e.dir < 0 && ['expense', 'loan', 'pay'].includes(e.kind)).map(e => row({ e }, e.planned, e.actual ?? e.planned, e.status === 'done'));
+    const tot = l => ({ debt: r2(sum(l, x => x.debt)), pay: r2(sum(l, x => x.pay)), left: r2(sum(l, x => x.left)) });
+    return { cards, exp, card: tot(cards), expense: tot(exp), all: tot([...cards, ...exp]) };
+  }
   forecast(n, from = this.cur) { this._f ||= {}; const out = []; const orig = this.month.bind(this); // zinciri tek geçişte hesapla
     const memo = {}; this.month = m => memo[m] ||= orig(m);
     for (let i = 0, m = from; i < n; i++, m = addM(m, 1)) out.push(this.month(m));
