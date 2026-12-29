@@ -10,8 +10,11 @@ const lum = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) 
 const mix = (c, t, p) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - p) + parseInt(t.slice(i, i + 2), 16) * p).toString(16).padStart(2, '0')).join('');
 function theme(t = ls.get('kese-t') || 'auto', acc = ls.get('kese-a') || '') {
   const d = document.documentElement, r = t === 'auto' ? matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light' : t; d.dataset.theme = r; ls.set('kese-t', t); ls.set('kese-a', acc);
-  for (const p of ['--ac', '--on', '--act']) d.style.removeProperty(p); const g = n => getComputedStyle(d).getPropertyValue(n).trim();
+  for (const p of ['--ac', '--on', '--act', ...[1, 2, 3, 4, 5].map(i => '--c' + i)]) d.style.removeProperty(p); const g = n => getComputedStyle(d).getPropertyValue(n).trim();
   if (/^#[0-9a-f]{6}$/i.test(acc)) { const bg = g('--bg'), to = lum(bg) > .4 ? '#000000' : '#ffffff'; let x = acc; for (let i = 0; i < 20 && cr(x, bg) < 4.6; i++) x = mix(x, to, .1); d.style.setProperty('--ac', acc); d.style.setProperty('--act', x); d.style.setProperty('--on', cr(acc, '#ffffff') >= 4.5 || cr(acc, '#ffffff') > cr(acc, '#0b1a24') ? '#ffffff' : '#0b1a24'); }
+  // Grafiklerin ilk rengi temanın rengidir; ona benzeyen öbür renk maviyle değişir
+  const blue = g('--c1'), hu = h => { const [R, G, B] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), M = Math.max(R, G, B), D = M - Math.min(R, G, B); return !D ? 0 : 60 * (M === R ? ((G - B) / D + 6) % 6 : M === G ? (B - R) / D + 2 : (R - G) / D + 4); }, act = g('--act'), near = (a, b) => { const q = Math.abs(hu(a) - hu(b)); return Math.min(q, 360 - q) < 28; };
+  const i = [2, 3, 4, 5].find(i => near(g('--c' + i), act)); if (i && !near(blue, act)) d.style.setProperty('--c' + i, blue); d.style.setProperty('--c1', act);
   document.querySelector('meta[name=theme-color]').content = g('--bg');
 }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => theme());

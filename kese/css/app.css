@@ -85,4 +85,5 @@ form>.acts .btn{flex:1}
 .pp span{flex:1;min-width:0;color:var(--ink)!important}.pp b{display:flex;align-items:center;gap:4px}.pi{width:118px;height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--sf);text-align:right;padding:0 10px;font-size:16px;font-weight:650}.pi::placeholder{color:var(--mut);opacity:.75;font-weight:500}td .pi{width:104px;height:40px}
 .pw{position:relative;display:block}.pw input{padding-right:84px!important}.pw button{position:absolute;right:0;top:0;height:48px;padding:0 14px;color:var(--act);font-size:14px;font-weight:600}
 .li.off b,.li.off span{opacity:.5}.li.off b{text-decoration:line-through}
-.tsum{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}.tsum .hero{margin:0;min-width:0}.tsum .btn{flex:none;margin-bottom:4px}.li em{display:block;font-style:normal;font-weight:600;color:var(--wr)}
+.tsum{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}.tsum .hero{margin:0;min-width:0}.tsum .btn{flex:none;margin-bottom:4px}.li em{display:block;font-style:normal;font-weight:600;color:var(--mut)}
+.dot.inc{background:var(--act)}.dot.inc.no{opacity:.25}

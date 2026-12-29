@@ -267,6 +267,7 @@ export class Calc {
       const u0 = r.real && r.detailless ? 0 : r2((r.unbilled0 || 0) - sum(r.entries.filter(e => e.date < c.base.date), e => e.amount));
       if (u0 > 0 && !T?.prev) out.push({ cat: 'detaysiz', amount: u0, name: 'Kart eklenirken yazılan harcama', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
       if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${nm} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
+      if (r.over > 0) out.push({ cat: 'detaysiz', amount: -r.over, over: true, name: 'Diğer', src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
       if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${nm} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
     }
     return all ? out : out.filter(x => !x.off);
@@ -288,7 +289,6 @@ export class Calc {
       else if (r.missed > 0.5 && r.actual === 0) out.push({ lv: 'warn', t: `${nm}: planlanan ödeme kaydedilmedi`, amt: r.missed, go: `kart/${c.id}`, a: ['payCard', c.id, r.m] });
       if (!r.past && r.paid + 0.5 < r.min) out.push({ lv: 'warn', t: `${nm}: plan asgari tutarın altında`, amt: r.min, go: `kart/${c.id}` });
       if (c.limit > 0 && L.debt + L.future > c.limit) out.push({ lv: 'warn', t: `${nm}: limit aşılıyor`, amt: r2(L.debt + L.future - c.limit), go: `kart/${c.id}` });
-      if (L.next?.over > 0) out.push({ lv: 'warn', t: `${nm}: detaylar girilen toplamı aşıyor`, amt: L.next.over, go: `kart/${c.id}` });
     }
     for (const e of this.events) if (e.status !== 'done' && e.dir < 0) { const n = diffDays(today, e.date); if (n < 0) out.push({ lv: 'bad', t: `${e.name} gecikti`, amt: e.planned, date: e.date, e }); else if (n <= days) out.push({ lv: 'info', t: `${e.name}: ${n ? n + ' gün kaldı' : 'bugün'}`, amt: e.planned, date: e.date, e }); }
     for (const e of this.events) if (e.status === 'late' && e.dir > 0) out.push({ lv: 'warn', t: `${e.name} henüz gelmedi`, amt: e.planned, date: e.date, e });
