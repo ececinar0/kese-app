@@ -111,8 +111,8 @@ export function cardLedger(S, c, upto, today) {
       const inn = sum(live.filter(isIn), e => e.amount), add = sum(live.filter(e => e.at === 'add'), e => e.amount);
       row.unbilled0 = u0; row.total = T || null;
       row.spend = T ? r2(T.amount + add + (T.prev ? 0 : u0)) : r2(add + u0);
-      row.inSum = inn; row.over = T ? r2(Math.max(0, inn + instIn + (T.prev ? u0 : 0) - T.amount)) : 0;
-      row.detailless = T ? r2(Math.max(0, T.amount - inn - (T.prev ? u0 : 0) - instIn)) : 0;
+      row.inSum = inn; row.over = T ? r2(Math.max(0, inn + instIn - T.amount)) : 0;
+      row.detailless = T ? r2(Math.max(0, T.amount - inn - instIn)) : 0;
       row.instAdded = sum(row.inst.filter(i => i.at === 'add'), i => i.amount);
       row.carry = prev.rest;
       const { r, late } = rateFor(S, c, prev.m, prev.bal);
@@ -265,7 +265,7 @@ export class Calc {
       for (const i of S.insts) if (i.cardId === c.id) for (const p of instPlan(i, c)) if (p.m === m) add('inst', { cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m) }, i);
       if (!r) continue;
       const u0 = r.real && r.detailless ? 0 : r2((r.unbilled0 || 0) - sum(r.entries.filter(e => e.date < c.base.date), e => e.amount));
-      if (u0 > 0 && !T?.prev) out.push({ cat: 'detaysiz', amount: u0, name: 'Kart eklenirken yazılan harcama', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
+      if (u0 > 0 && !T?.prev) out.push({ cat: 'detaysiz', amount: u0, name: 'Diğer', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
       if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${nm} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
       if (r.over > 0) out.push({ cat: 'detaysiz', amount: -r.over, over: true, name: 'Diğer', src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
       if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${nm} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
