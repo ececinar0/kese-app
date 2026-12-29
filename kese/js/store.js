@@ -60,6 +60,7 @@ const tx = async (mode, fn) => { const d = await idb(); return new Promise((ok, 
 const local = {
   get: k => tx('readonly', (s, ret) => { s.get(k).onsuccess = e => ret(e.target.result); }),
   put: (k, v) => tx('readwrite', s => { s.put(v, k); }),
+  both: (v, auto) => tx('readwrite', s => { s.put(v, 'vault'); auto ? s.put(auto, 'auto') : s.delete('auto'); }),
   clear: () => tx('readwrite', s => s.clear()),
 };
 const OFF = 'Kayıtlara ulaşılamadı. İnternetini kontrol edip tekrar dene.', wait = ms => new Promise(r => setTimeout(r, ms));
@@ -86,15 +87,23 @@ export const pipe = async (b, S) => new Uint8Array(await new Response(new Blob([
 const pack = async (k, state) => { const b = te.encode(JSON.stringify(state)), z = typeof CompressionStream !== 'undefined'; return { ...(await enc(k, z ? await pipe(b, CompressionStream) : b)), z }; };
 const unpack = async (k, o) => { const b = await dec(k, o); return JSON.parse(td.decode(o.z ? await pipe(b, DecompressionStream) : b)); };
 
+let pinned = true; export const hasPin = () => pinned;
 let dek = null, rev = 0, queue = Promise.resolve();
 export const hasVault = async () => !!(await vGet());
 export const lock = () => { dek = null; };
 async function wrap(raw, pin) { const salt = rnd(16); return { salt: b64(salt), iter: ITER, key: await enc(await kek(pin, salt, ITER), raw) }; }
 const importDek = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+/** pin null ise cihaz kilitsiz açılır: çıkarılamaz anahtar bu tarayıcıda durur. */
 export async function createVault(pin, state) {
-  const raw = rnd(32), w = await wrap(raw, pin), k = await importDek(raw), r = Date.now(), v = { ...w, rev: r, data: await pack(k, state) };
-  await vPut(v); const back = await vGet(); if (back?.rev !== r) throw new Error('Kayıt oluşturulamadı. Tekrar dene.');
-  dek = k; rev = r; lsSet({ n: 0, until: 0 }); if (!remote()) navigator.storage?.persist?.().catch(() => { });
+  await queue; const raw = rnd(32), w = pin ? await wrap(raw, pin) : {}, k = await importDek(raw), r = Date.now(), v = { ...w, rev: r, data: await pack(k, state) };
+  if (remote()) await vPut(v); else await local.both(v, pin ? null : k); const back = await vGet(); if (back?.rev !== r) throw new Error('Kayıt oluşturulamadı. Tekrar dene.');
+  dek = k; rev = r; pinned = !!pin; lsSet({ n: 0, until: 0 }); if (!remote()) navigator.storage?.persist?.().catch(() => { });
+}
+/** PIN'siz kasayı açar; PIN varsa null döner. */
+export async function openFree() {
+  if (remote()) return null; const k = await local.get('auto'), v = await vGet(); if (!k || !v || v.key) return null; let plain;
+  try { plain = await unpack(k, v.data); prevPut(v.data).catch(() => { }); } catch { const p = await prevGet(); if (!p) throw new Error('Kayıtlar okunamadı.'); plain = await unpack(k, p); }
+  dek = k; rev = v.rev; pinned = false; return migrate(plain);
 }
 /** Yanlış denemelerde artan bekleme uygular. */
 export async function unlock(pin) {
@@ -105,7 +114,7 @@ export async function unlock(pin) {
   catch { L.n++; L.until = L.n >= 5 ? Date.now() + Math.min(3600e3, 30e3 * 2 ** (L.n - 5)) : 0; lsSet(L); throw new Error('PIN yanlış.'); }
   const k = await importDek(raw); let plain;
   try { plain = await unpack(k, v.data); prevPut(v.data).catch(() => { }); } catch { const p = await prevGet(); if (!p) throw new Error('Kayıtlar okunamadı. Kayıt dosyasını aç.'); plain = await unpack(k, p); }
-  const s = migrate(plain); dek = k; rev = v.rev; lsSet({ n: 0, until: 0 }); return s;
+  const s = migrate(plain); dek = k; rev = v.rev; pinned = true; lsSet({ n: 0, until: 0 }); return s;
 }
 export async function changePin(oldPin, pin) {
   await queue; const v = await vGet(); let raw;

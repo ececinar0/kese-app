@@ -52,9 +52,9 @@ function realize(S) { const t = today(); let n = 0; for (const f of S.flows) if 
 const gate = (body, title = 'Kese') => { root.innerHTML = `<div class="gate"><img src="icons/icon-192.png" alt="" width="72" height="72"><h1>${title}</h1>${body}</div>`; };
 function lockScreen() {
   locked = true; app.S = app.k = null; store.lock(); closeAll();
-  gate(`<form><label for="p">PIN</label>${eye(`<input id="p" type="password" ${ls.get('kese-num') === '1' ? 'inputmode="numeric"' : ''} autocomplete="current-password" autocapitalize="off" autocorrect="off" required>`)}<p class="err" role="alert"></p><button class="btn pri">Aç</button></form><button type="button" class="btn ghost sm" data-a="forgot" data-x="[]">PIN'imi unuttum</button>`);
+  gate(`<form><label for="p">PIN</label>${eye(`<input id="p" type="password" ${ls.get('kese-num') === '1' ? 'inputmode="numeric"' : ''} autocomplete="current-password" autocapitalize="off" autocorrect="off" required>`)}<p class="err" role="alert"></p><button class="btn pri">Aç</button></form>${cloud.enabled() ? btn('E-postayla giriş yap', 'login') : ''}<button type="button" class="btn ghost sm" data-a="forgot" data-x="[]">PIN'imi unuttum</button>`);
   const f = root.querySelector('form'), p = f.querySelector('input'), er = f.querySelector('.err'); p.focus();
-  f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('.pri'); b.disabled = true; b.textContent = 'Açılıyor'; er.textContent = ''; try { await start(await store.unlock(p.value)); } catch (x) { er.textContent = x.message; p.value = ''; p.focus(); } finally { b.disabled = false; b.textContent = 'Aç'; } };
+  f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('.pri'); b.disabled = true; b.textContent = 'Açılıyor'; er.textContent = ''; try { await start(await store.unlock(p.value)); askOpen().catch(console.error); } catch (x) { er.textContent = x.message; p.value = ''; p.focus(); } finally { b.disabled = false; b.textContent = 'Aç'; } };
 }
 A.forgot = async () => { const r = await choose('PIN unutuldu', [...(cloud.enabled() ? [['login', 'E-postayla giriş yap', 'Kayıtların hesabından gelir, yeni PIN belirlersin.']] : []), ['restore', 'Kayıt dosyası aç'], ['wipe', 'Her şeyi sil ve baştan başla', '', 'bad']], 'PIN olmadan kayıtlar açılamaz.'); if (r === 'login') A.login(); if (r === 'restore') firstRestore(); if (r === 'wipe') A.wipe(); };
 let seed = null;
@@ -64,7 +64,14 @@ const temporary = async () => { try { if (!navigator.storage?.getDirectory) retu
 async function welcome() { locked = true; const warn = store.remote() ? '' : await temporary() ? '<p class="note bad">Gizli sekmedesin. Burada yazdıkların silinir. Bu adresi normal sekmede aç.</p>' : ios && !installed ? '<p class="note">Önce Paylaş düğmesinden <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kese\'yi ana ekrandan aç.</p>' : ''; gate(cloud.enabled() ? `${btn('E-postayla giriş yap', 'login', [], 'pri')}${btn('Yeni hesap aç', 'login', [true])}${btn('Kayıt dosyası aç', 'firstRestore', [], 'ghost')}${btn('Hesapsız kullan', 'noAccount', [], 'ghost')}` : `${warn}${seed ? btn('Excel kayıtlarımla başla', 'newVault', [true], 'pri') + btn('Boş başla', 'newVault') : btn('Başla', 'newVault', [], 'pri')}${btn('Kayıt dosyası aç', 'firstRestore', [], 'ghost')}`); }
 A.noAccount = async () => { if (await choose('Hesapsız kullan', [['no', 'Hesap açacağım', '', 'pri'], ['yes', 'Yine de hesapsız başla']], `Kayıtların yalnızca burada durur. ${ios && !installed ? 'Ana ekrandaki Kese\'de görünmezler. ' : ''}Telefon değişirse veya simge silinirse geri gelmez.`) === 'yes') A.newVault(); };
 /* ---- Hesap ---- */
-const askPin = (title, save) => form({ title, fields: PINF, saveLabel: 'Başla', save: async v => { okPin(v); await save(v.pin); numPin(v.pin); } });
+/** Hesabı olana bir kez sorar: açılışta PIN istensin mi? */
+const askOpen = async () => {
+  if (locked || !cloud.user() || !store.hasPin() || await store.kvGet('pinAsked')) return;
+  const r = await choose('Açılışta PIN sorulsun mu?', [['no', 'Sorma, açık kalsın', 'Çıkış yapana kadar doğrudan açılır.'], ['yes', 'Her açılışta sor']], 'Ayarlardan istediğin zaman değiştirebilirsin.'); if (!r || locked) return;
+  await store.kvSet('pinAsked', true); if (r === 'no') { await store.createVault(null, app.S); app.render(); toast('Artık PIN sorulmayacak'); }
+};
+A.pinOff = async () => { if (!await confirmBox('PIN kaldırılsın mı?', 'Telefonunu açabilen herkes Kese\'yi de açabilir.', 'PIN\'i kaldır')) return; await store.createVault(null, app.S); await store.kvSet('pinAsked', true); app.render(); toast('PIN kaldırıldı'); };
+A.pinOn = () => form({ title: 'PIN koy', fields: PINF, save: async v => { okPin(v); await store.createVault(v.pin, app.S); await store.kvSet('pinAsked', true); numPin(v.pin); app.render(); toast('Açılışta PIN sorulacak'); } });
 /** Giriş ya da üyelik. Telefonda açık kayıt varsa hesapla nasıl birleşeceğini sorar. */
 A.login = (isNew = false) => form({ title: isNew ? 'Yeni hesap' : 'Giriş yap', value: { email: cloud.user()?.email || '' }, fields: [{ k: 'email', l: 'E-posta', t: 'email', req: 1 }, { k: 'pw', l: 'Şifre', t: 'pass', ac: isNew ? 'new-password' : 'current-password', req: 1, ph: isNew ? 'En az 6 karakter' : '' }, ...(isNew ? [{ k: 'pw2', l: 'Şifre tekrar', t: 'pass', req: 1 }] : [])], saveLabel: isNew ? 'Hesap aç' : 'Giriş yap',
   extra: isNew ? null : { label: 'Şifremi unuttum', skip: true, fn: async v => { if (!v.email.trim()) throw new Error('Önce e-postanı yaz.'); await cloud.reset(v.email); await choose('E-postanı kontrol et', [['ok', 'Tamam']], `${esc(v.email.trim())} adresinde hesap varsa şifre yenileme bağlantısı gönderildi. Gelmezse Spam klasörüne bak.`); return false; } },
@@ -74,12 +81,12 @@ A.login = (isNew = false) => form({ title: isNew ? 'Yeni hesap' : 'Giriş yap', 
     if (mine) { // telefonda açık kayıt var
       let use = 'here'; if (r) { use = await choose('Hangi kayıtlar kalsın?', [['cloud', 'Hesabımdaki kayıtlar', 'Bu telefondakiler silinir.'], ['here', 'Bu telefondaki kayıtlar', 'Hesaptakilerin yerine geçer.']], 'Emin değilsen Vazgeç\'e basıp önce kayıtları dosyaya kaydet.'); if (!use) return false; }
       if (use === 'cloud') { await swap(r.state); await cloud.adopt({ ...a, stamp: r.stamp }); toast('Hesabındaki kayıtlar açıldı'); }
-      else { const stamp = await cloud.push(app.S, a, true); await cloud.adopt({ ...a, stamp }); toast('Kayıtların hesabına yüklendi'); } app.render(); return;
+      else { const stamp = await cloud.push(app.S, a, true); await cloud.adopt({ ...a, stamp }); toast('Kayıtların hesabına yüklendi'); } app.render(); setTimeout(askOpen, 60); return;
     }
     // Kilitli eski kayıtlar silinecekse önce söyler
     const u = cloud.user(); if (await store.hasVault() && (!u || u.uid !== a.uid || u.dirty) && !await confirmBox('Bu telefondaki kayıtlar silinsin mi?', 'Burada hesabına gönderilmemiş kayıtlar var. Devam edersen yerlerine hesabındakiler gelir.', 'Devam et')) return false;
     const S = r ? store.migrate(r.state) : store.emptyState(), stamp = r ? r.stamp : await cloud.push(S, a);
-    setTimeout(() => askPin('Bu telefon için PIN', async pin => { await store.createVault(pin, S); await cloud.adopt({ ...a, stamp }); await start(S); toast(r ? 'Kayıtların geldi' : 'Hesabın hazır'); }), 30);
+    await store.createVault(null, S); await cloud.adopt({ ...a, stamp }); await start(S); toast(r ? 'Kayıtların geldi' : 'Hesabın hazır');
   } });
 /** Hesaptan gelen kayıtları telefondakinin yerine koyar; yeniden gönderilmez. */
 const swap = async st => { const S = store.migrate(st); realize(S); await store.save(S); app.S = S; dropUndo(); recalc(); theme(S.settings.theme, S.settings.accent); if (!document.querySelector('dialog[open]')) app.render(); };
@@ -151,7 +158,7 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset;
 });
 document.addEventListener('visibilitychange', () => { document.body.classList.toggle('away', document.hidden && !locked);
   if (document.hidden) { hiddenAt = Date.now(); if (!locked && cloud.user()?.dirty) cloud.sync(); return; } if (locked) return;
-  if (!busy && Date.now() - hiddenAt > app.S.settings.autoLock * 6e4) return A.lock();
+  if (!busy && store.hasPin() && Date.now() - hiddenAt > app.S.settings.autoLock * 6e4) return A.lock();
   if (day !== today()) store.flush().then(() => start(app.S)); else cloud.sync(); });
 bindCharts(document);
 
@@ -163,7 +170,7 @@ theme();
 async function boot() {
   locked = true; app.S = app.k = null; store.lock(); gate('<p class="mut">Yükleniyor</p>');
   if (!crypto?.subtle) return gate('<p>Bu tarayıcıda açılamıyor. Tarayıcını güncelle.</p>');
-  try { await cloud.load(); if (await store.hasVault()) return lockScreen(); seed = await store.pending.get().catch(() => null); welcome(); }
+  try { await cloud.load(); const free = await store.openFree(); if (free) return await start(free); if (await store.hasVault()) return lockScreen(); seed = await store.pending.get().catch(() => null); welcome(); }
   catch (e) { gate(`<p>${esc(e.message)}</p>${btn('Tekrar dene', 'retry', [], 'pri')}`); }
 }
 A.retry = boot; boot();
