@@ -138,6 +138,7 @@ export function cardLedger(S, c, upto, today) {
   // bugünkü durum
   const li = Math.max(0, rows.findLastIndex(r => r.cut <= today)), L = rows[li], N = rows[li + 1];
   const upTo = N ? (N.total ? N.spend : r2(N.unbilled0 + sum(N.entries.filter(e => e.date <= today && e.date >= b.date), e => e.amount))) : 0;
+  // Girilen toplama dahil taksitler dönem içi harcamada zaten var; ikinci kez sayılmaz
   const future = sum(insts.filter(i => i.m > L.m && !(N?.total?.inst && i.m === N.m)), i => i.amount);
   return { rows, by: Object.fromEntries(rows.map(r => [r.m, r])), last: L, next: N, stmtLeft: r2(L.bal - L.actual), unbilled: upTo, debt: r2(L.bal - L.actual + upTo), future, all: r2(L.bal - L.actual + upTo + future) };
 }
@@ -200,7 +201,7 @@ export class Calc {
       const total = schCount(f);
       for (const o of occurrences(f, upto)) {
         if (!o.done && (o.date < track || (f.trackFrom && o.date < f.trackFrom))) continue;
-        add({ src: 'flow', id: f.id, key: o.key, kind: f.loan ? 'loan' : f.kind, dir: f.kind === 'income' ? 1 : -1, name: f.name + (total > 1 && o.n && !f.closed ? ` ${o.n}/${total}` : ''), cat: f.cat, date: o.date, planned: o.planned, actual: o.done ? o.done.amount : null, acc: o.done ? o.done.acc : f.accId }, !!o.done);
+        add({ src: 'flow', id: f.id, key: o.key, kind: f.loan ? 'loan' : f.kind, dir: f.kind === 'income' ? 1 : -1, name: f.name + (total > 1 && o.n && !f.closed && (f.loan || f.sch.type === 'limited') ? ` ${o.n}/${total}` : ''), cat: f.cat, date: o.date, planned: o.planned, actual: o.done ? o.done.amount : null, acc: o.done ? o.done.acc : f.accId }, !!o.done);
       }
     }
     for (const c of S.cards) for (const r of this.cards[c.id].rows) {

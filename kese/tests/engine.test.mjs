@@ -31,6 +31,10 @@ test('başlangıçtaki dönem içi borç ve eski harcama iki kez sayılmaz', () 
   const S = st({ spends: [{ id: 1, cardId: 'k', date: '2027-01-05', amount: 99, mode: 'add' }, { id: 3, cardId: 'k', date: '2027-01-07', amount: 50, mode: 'add' }] }), c = card({ base: { m: '2027-01', date: '2027-01-07', stmt: 10000, cur: 10400 } });
   const L = E.cardLedger(S, c, '2027-02', T); assert.equal(L.by['2027-02'].spend, 450); assert.equal(L.debt, 10450);
 });
+test('toplama dahil taksit toplam borçta iki kez sayılmaz', () => {
+  const S = st({ insts: [{ id: 'i', cardId: 'k', desc: 'x', total: 300, count: 3, date: '2027-01-08' }] }), f = inst => E.cardLedger(S, card({ totals: { '2027-02': { amount: 1000, prev: true, inst } } }), '2027-06', T);
+  assert.equal(f(true).all, 11200); assert.equal(f(false).all, 11300);
+});
 test('gerçek ekstre tahminin yerine geçer, tahmin saklanır', () => {
   const r = E.cardLedger(st(), card({ def: { mode: 'min' }, real: { '2027-02': { bal: 8500, min: 1700, interest: 350, tax: 105 } } }), '2027-03', T);
   assert.equal(r.by['2027-02'].est, 8320); assert.equal(r.by['2027-02'].bal, 8500); assert.equal(r.by['2027-02'].min, 1700); assert.equal(r.by['2027-03'].carry, 6800);

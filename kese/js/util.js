@@ -21,8 +21,10 @@ const nf2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFr
 const nf0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 const nfq = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
 export const num = n => nf2.format(r2(n) || 0);
-export const tl = n => num(n) + ' ₺';
-export const tl0 = n => nf0.format(Math.round(n) || 0) + ' ₺';
+/** Kuruş yalnız varsa gösterilir: 11.000 / 6.013,37 */
+export const nm = n => { n = r2(n) || 0; return Number.isInteger(n) ? nf0.format(n) : nf2.format(n); };
+export const tl = n => nm(n) + ' TL';
+export const tl0 = n => nf0.format(Math.round(n) || 0) + ' TL';
 export const short = n => { const a = Math.abs(n), s = n < 0 ? '-' : ''; const f = x => x.toLocaleString('tr-TR', { maximumFractionDigits: x < 10 ? 1 : 0 }); return s + (a >= 1e6 ? f(a / 1e6) + ' Mn' : a >= 1e3 ? f(a / 1e3) + ' B' : f(a)); };
 export const qty = n => nfq.format(n || 0);
 export const pct = n => '%' + (Number(n) || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
@@ -38,5 +40,6 @@ export function parseNum(v) {
 export const MON = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 export const mName = m => `${MON[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 export const mShort = m => `${MON[+m.slice(5, 7) - 1].slice(0, 3)} ${m.slice(2, 4)}`;
+export const dShort = d => d ? `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]}` : '';
 export const dTxt = d => d ? `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1].slice(0, 3)} ${d.slice(0, 4)}` : '—';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

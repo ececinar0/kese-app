@@ -8,7 +8,7 @@ Uygulama dosyalarında kişisel veri bulunmaz; kayıtlar yalnızca cihazda şifr
 
 **GitHub Pages**
 1. GitHub'da yeni bir depo açın (ücretsiz hesapta depo herkese açık olmalı).
-2. Bu klasörün *içindekileri* deponun köküne yükleyin; `index.html` kökte olmalı.
+2. Bu klasörün *içindekileri* depoya yükleyin.
 3. Settings > Pages > "Deploy from a branch" > `main` ve `/ (root)` > Save.
 4. Bir iki dakika sonra `https://KULLANICI.github.io/DEPO/` adresini açın.
 
@@ -61,9 +61,9 @@ Yeni bir `js` dosyası eklerseniz `sw.js` içindeki `FILES` listesine de yazın.
 ## Güvenlik ve sınırlar
 
 - Veri AES-256-GCM ile şifrelenir; anahtar PIN'den PBKDF2-SHA256 (600.000 tur) ile korunur. Kısa sayısal PIN, cihaz verisi ele geçirilirse denenerek bulunabilir; harf ve rakam karışık uzun bir parola daha güvenlidir.
-- PIN kurtarılamaz. Tarayıcı verilerini silmek kayıtları da siler. Düzenli şifreli yedek alın.
+- PIN kurtarılamaz. Gizli sekmede açılırsa tarayıcı kayıtları kapanınca siler. Tarayıcı verilerini silmek kayıtları da siler. Düzenli şifreli yedek alın.
 - Excel, CSV, PDF ve takvim dosyaları şifresizdir.
-- Sunucu olmadığı için uygulama kapalıyken bildirim garanti edilemez. Kesin hatırlatma için Ayarlar > Takvime aktar.
+- Sunucu olmadığı için uygulama kapalıyken bildirim garanti edilemez. Kesin hatırlatma için Ayarlar > Hatırlatma > Ödemeleri takvime ekle.
 - "Fiyatları güncelle" yalnızca basıldığında open.er-api.com ve api.gold-api.com adreslerine bağlanır; kayıtlarınız gönderilmez.
 - TCMB oran tablosu Aralık 2026 verisiyle gelir ve Ayarlar > Faiz oranları bölümünden elle güncellenir.
 

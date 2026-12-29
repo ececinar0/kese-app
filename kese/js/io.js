@@ -4,6 +4,7 @@ import { sheet, toast } from './ui.js'; import { kvSet } from './store.js'; impo
 const te = new TextEncoder();
 /* ---- Dosya ---- */
 export async function saveFile(name, data, type) {
+  if (window.claude?.use) { const d = await window.claude.use('downloads'); if (!d) throw new Error('Bu ekranda dosya indirilemiyor.'); try { await d.save({ filename: name, data: new Blob([data], { type }) }); return true; } catch (e) { if (/declin|cancel|denied/i.test(e?.code + e?.message)) return false; throw new Error('Dosya indirilemedi.'); } }
   const file = new File([data], name, { type }), mobile = matchMedia('(pointer:coarse)').matches;
   const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   const share = () => navigator.share({ files: [file] });
@@ -70,6 +71,7 @@ export function ics(k, days, detail) {
 }
 /* ---- Bildirim ---- */
 export async function syncReminders(k, S) {
+  if (window.claude?.use) return;
   const on = S.settings.notify && 'Notification' in window && Notification.permission === 'granted', al = k.alerts();
   const due = al.filter(a => a.lv !== 'info' || a.date).length; try { due ? await navigator.setAppBadge?.(due) : await navigator.clearAppBadge?.(); } catch { }
   // Servis çalışanı şifreli veriyi okuyamaz: yalnızca tarihler bırakılır, ad ve tutar yazılmaz.

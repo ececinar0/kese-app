@@ -1,6 +1,6 @@
 // Uygulama durumu: S (kalıcı veri), k (hesap), ui (geçici görünüm)
 import { Calc } from './engine.js'; import { addM, todayISO, ym, clone } from './util.js'; import { save } from './store.js';
-export const app = { S: null, k: null, ui: { month: ym(todayISO()), tabs: {} }, render: () => { }, onSaveError: () => { } };
+export const app = { S: null, k: null, ui: { month: ym(todayISO()), tabs: {} }, render: () => { }, go: () => { }, onSaveError: () => { } };
 export const today = () => todayISO();
 export function recalc() { app.k = new Calc(app.S, today(), addM(ym(today()), Math.max(24, app.S.settings.horizon || 12))); }
 let undoSnap = null;

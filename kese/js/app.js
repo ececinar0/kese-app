@@ -17,66 +17,69 @@ function theme(t = ls.get('kese-t') || 'auto', acc = ls.get('kese-a') || '') {
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => theme());
 
 /* ---- Çizim ---- */
-const ROUTES = { '': V.ozet, ozet: V.ozet, plan: V.plan, ay: V.ay, kartlar: V.kartlar, kart: V.kart, islemler: V.islemler, kisiler: V.kisiler, kisi: V.kisi, varliklar: V.varliklar, simulasyon: V.simulasyon, senaryo: V.senaryo, raporlar: V.raporlar, butce: V.butce, uyarilar: V.uyarilar, ayarlar: V.ayarlar, menu: V.menu };
-const PARENT = { ay: 'plan', kart: 'kartlar', kisi: 'kisiler', senaryo: 'simulasyon' };
-const route = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent); let lastR = '';
+const ROUTES = { ozet: V.ozet, plan: V.plan, ay: V.ay, kartlar: V.kartlar, kart: V.kart, islemler: V.islemler, kisiler: V.kisiler, kisi: V.kisi, varliklar: V.varliklar, simulasyon: V.simulasyon, senaryo: V.senaryo, raporlar: V.raporlar, butce: V.butce, ayarlar: V.ayarlar };
+const PARENT = { ay: 'plan', kart: 'kartlar', kisi: 'kisiler', senaryo: 'simulasyon' }; let route = ['ozet'], lastR = '';
+app.go = to => { route = to.split('/'); document.querySelector('.toast')?.remove(); if (route[0] === 'ay') app.ui.aySet = false;
+  // Kart, ödenmeyi bekleyen ekstresinin ayında açılır
+  if (route[0] === 'kart') { const L = app.k.cards[route[1]], r = L && (L.last.missed > .5 ? L.last : L.rows.find(x => !x.past)); if (r) app.ui.month = r.due.slice(0, 7); } closeAll(); app.render(); };
 app.render = () => {
-  if (locked) return; const [r, id] = route(); if (r === 'ekle') { history.replaceState(null, '', '#/ozet'); setTimeout(() => A.quick()); return app.render(); }
-  const nav = store.NAV.filter(x => app.S.settings.nav.includes(x[0])).sort((a, b) => app.S.settings.nav.indexOf(a[0]) - app.S.settings.nav.indexOf(b[0])), on = PARENT[r] || r || 'ozet', key = r + '/' + (id || ''), y = key === lastR ? scrollY : 0;
-  const sx = key === lastR ? [...document.querySelectorAll('.tw,.strip')].map(x => x.scrollLeft) : [], fx = key === lastR && document.activeElement?.dataset?.a ? [document.activeElement.dataset.a, document.activeElement.dataset.x] : null;
-  let html; try { html = (ROUTES[r] || V.ozet)(id); } catch (e) { console.error(e); html = V.head('Bu ekran açılamadı') + `<p class="note bad">${esc(e.message)}</p>`; }
-  const item = (k, l) => `<a href="#/${k}"${k === on || (k === 'menu' && !nav.some(n => n[0] === on)) ? ' aria-current="page"' : ''}>${icon(k)}<span>${l}</span></a>`;
+  if (locked) return; const [r, id] = route, key = r + '/' + (id || ''), same = key === lastR, y = same ? scrollY : 0;
+  const sx = same ? [...document.querySelectorAll('.tw,.strip')].map(x => x.scrollLeft) : [], ae = document.activeElement, fx = same && ae?.dataset?.a ? [ae.dataset.a, ae.dataset.x] : null;
+  let html; try { html = (ROUTES[r] || V.ozet)(id); } catch (e) { console.error(e); html = V.head('Bir sorun oldu', '', 'ozet') + `<p class="neg">${esc(e.message)}</p>`; }
   document.body.classList.toggle('hide', !!app.S.settings.hide);
-  root.innerHTML = `<main id="main">${html}</main><nav class="nav" aria-label="Ana menü">${nav.map(n => item(...n)).join('')}${item('menu', 'Menü')}</nav><button type="button" class="fab" data-a="quick" data-x="[]" aria-label="Hızlı ekle">${icon('plus')}</button>`;
-  scrollTo(0, y); document.querySelectorAll('.tw,.strip').forEach((x, i) => { if (sx[i]) x.scrollLeft = sx[i]; }); if (fx) [...root.querySelectorAll(`[data-a="${fx[0]}"]`)].find(b => b.dataset.x === fx[1])?.focus({ preventScroll: true });
-  if (key !== lastR) { const p = root.querySelector('.strip [aria-pressed=true]'); if (p) p.parentElement.scrollLeft = p.offsetLeft - 60; }
-  document.title = (root.querySelector('h1')?.textContent || 'Kese') + ' | Kese'; const v = root.querySelector('[data-ver]'); if (v) v.textContent = 'sürüm ' + self.KESE_VERSION; lastR = key;
+  root.innerHTML = `<main id="main">${html}</main>`; scrollTo(0, y);
+  document.querySelectorAll('.tw,.strip').forEach((x, i) => { if (sx[i]) x.scrollLeft = sx[i]; }); if (fx) [...root.querySelectorAll(`[data-a="${fx[0]}"]`)].find(b => b.dataset.x === fx[1])?.focus({ preventScroll: true });
+  if (!same) { const p = root.querySelector('.strip [aria-pressed=true]'); if (p) p.parentElement.scrollLeft = p.offsetLeft - 60; }
+  const v = root.querySelector('[data-ver]'); if (v) v.textContent = self.KESE_VERSION; lastR = key;
 };
-app.onSaveError = async e => { if (locked) return; if (e.clash) { await confirmBox('Veri başka bir sekmede değişti', 'Son değişiklik kaydedilmedi. Güncel veriyi görmek için sayfa yenilenecek.', 'Yenile', 'pri'); location.reload(); } else toast('Kaydedilemedi: ' + (e.name === 'QuotaExceededError' ? 'cihazda yer kalmadı.' : e.message)); };
-addEventListener('hashchange', () => { closeAll(); app.render(); });
+A.menu = () => { const d = sheet('Kese', V.menu(PARENT[route[0]] || route[0])); d.classList.add('drawer'); d.addEventListener('click', e => { if (e.target === d) d.close(); }); };
+app.onSaveError = async e => { if (locked) return; if (e.clash) { await confirmBox('Kayıtlar başka bir cihazda değişti', 'Son yaptığın değişiklik kaydedilmedi. Güncel kayıtları açmak için PIN\'ini tekrar gir.', 'Tamam', 'pri'); boot(); } else toast('Kaydedilemedi: ' + (e.name === 'QuotaExceededError' ? 'cihazda yer kalmadı.' : e.message)); };
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast(e.reason?.message || 'Beklenmeyen bir hata oluştu.'); });
 
 /* ---- Kilit ve kurulum ---- */
-const PINF = [{ k: 'pin', l: 'PIN veya parola', t: 'pass', req: 1, h: 'En az 6 karakter. Harf ve rakam karışık olursa daha güvenlidir.' }, { k: 'pin2', l: 'Tekrar yazın', t: 'pass', req: 1 }];
-const okPin = (v, n = 6) => { if (v.pin.length < n) throw new Error(`En az ${n} karakter girin.`); if (v.pin !== v.pin2) throw new Error('İki giriş aynı değil.'); if (/^(.)\1+$/.test(v.pin) || '01234567890'.includes(v.pin) || '9876543210'.includes(v.pin)) throw new Error('Tahmini kolay. Başka bir PIN seçin.'); };
+const PINF = [{ k: 'pin', l: 'PIN', t: 'pass', req: 1, ph: 'En az 4 karakter' }, { k: 'pin2', l: 'PIN tekrar', t: 'pass', req: 1 }];
+const okPin = (v, n = 4) => { if (v.pin.length < n) throw new Error(`En az ${n} karakter gir.`); if (v.pin !== v.pin2) throw new Error('İki giriş aynı değil.'); };
 const numPin = p => ls.set('kese-num', /^\d+$/.test(p) ? '1' : '');
 async function start(S) {
-  app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); theme(S.settings.theme, S.settings.accent); lastR = ''; app.render();
+  app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); if (!app.k.month(app.ui.month).ev.length && app.k.month(addM(app.ui.month, 1)).ev.length) app.ui.month = addM(app.ui.month, 1); theme(S.settings.theme, S.settings.accent); lastR = ''; route = ['ozet']; app.render();
   if (auto) await store.save(app.S).catch(app.onSaveError); io.syncReminders(app.k, app.S).catch(console.error);
 }
 /** "Günü gelince gerçekleşti say" işaretli kayıtlar */
 function realize(S) { const t = today(); let n = 0; for (const f of S.flows) if (f.auto && f.method === 'account' && !f.closed) for (const o of E.occurrences(f, ym(t))) if (!o.done && o.date <= t && o.date >= (f.trackFrom || S.trackFrom)) { ((f.occ ||= {})[o.key] ||= {}).done = { date: o.date, amount: o.planned, planned: o.planned, acc: f.accId }; n++; } return n; }
+const gate = (body, title = 'Kese') => { root.innerHTML = `<div class="gate"><img src="icons/icon-192.png" alt="" width="72" height="72"><h1>${title}</h1>${body}</div>`; };
 function lockScreen() {
-  locked = true; app.S = app.k = null; store.lock(); closeAll(); document.title = 'Kese';
-  root.innerHTML = `<div class="gate"><img src="icons/icon-192.png" alt="" width="72" height="72"><h1>Kese</h1><form><label for="p">PIN veya parola</label><input id="p" type="password" ${ls.get('kese-num') === '1' ? 'inputmode="numeric"' : ''} autocomplete="current-password" required><p class="err" role="alert"></p><button class="btn pri">Aç</button></form><button type="button" class="btn ghost sm" data-a="forgot" data-x="[]">PIN'imi unuttum</button></div>`;
+  locked = true; app.S = app.k = null; store.lock(); closeAll();
+  gate(`<form><label for="p">PIN</label><input id="p" type="password" ${ls.get('kese-num') === '1' ? 'inputmode="numeric"' : ''} autocomplete="current-password" required><p class="err" role="alert"></p><button class="btn pri">Aç</button></form><button type="button" class="btn ghost sm" data-a="forgot" data-x="[]">PIN'imi unuttum</button>`);
   const f = root.querySelector('form'), p = f.querySelector('input'), er = f.querySelector('.err'); p.focus();
   f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Açılıyor'; er.textContent = ''; try { await start(await store.unlock(p.value)); } catch (x) { er.textContent = x.message; p.value = ''; p.focus(); } finally { b.disabled = false; b.textContent = 'Aç'; } };
 }
-A.forgot = async () => { const r = await choose('PIN unutuldu', [['restore', 'Yedekten geri yükle', 'Yedek dosyası ve parolası gerekir. Yeni PIN belirlersiniz.'], ['wipe', 'Verileri silip baştan başla', 'Bu cihazdaki tüm kayıtlar kalıcı olarak silinir.', 'bad']], 'Veriler PIN ile şifrelendiği için PIN olmadan açılamaz.'); if (r === 'restore') firstRestore(); if (r === 'wipe') A.wipe(); };
-function welcome() {
-  root.innerHTML = `<div class="gate"><img src="icons/icon-192.png" alt="" width="72" height="72"><h1>Kese</h1><p>Kart, taksit, borç ve birikimlerinizi tek planda görün. Kayıtlarınız yalnız bu cihazda, şifreli durur.</p>${btn('PIN belirle ve başla', 'newVault', [], 'pri')}${btn('Yedekten geri yükle', 'firstRestore', [], 'ghost')}<p class="mut">PIN unutulursa veriler kurtarılamaz. Düzenli yedek alın.</p></div>`;
-}
-A.newVault = () => form({ title: 'PIN belirle', fields: PINF, saveLabel: 'Başla', save: async v => { okPin(v); const S = store.emptyState(); await store.createVault(v.pin, S); numPin(v.pin); await start(S); } });
-const readBackup = async () => { busy = true; const f = await io.pickFile(''); busy = false; if (!f) return null; if (f.size > 5e7) throw new Error('Dosya çok büyük.'); try { return JSON.parse(await f.text()); } catch { throw new Error('Bu dosya bir Kese yedeği değil.'); } };
-const firstRestore = A.firstRestore = async () => { const o = await readBackup(); if (!o) return; form({ title: 'Yedekten geri yükle', fields: [{ k: 'pw', l: 'Yedek parolası', t: 'pass', ac: 'off', req: 1 }, ...PINF.map(f => ({ ...f, l: f.k === 'pin' ? 'Bu cihaz için yeni PIN' : f.l }))], saveLabel: 'Geri yükle', save: async v => { okPin(v); const S = await store.open(o, v.pw); if (await store.hasVault() && !await confirmBox('Cihazdaki verinin yerine geçsin mi?', 'Bu cihazdaki mevcut kayıtlar yedekle değiştirilir.', 'Değiştir')) return false; await store.createVault(v.pin, S); numPin(v.pin); await start(S); toast('Yedek geri yüklendi'); } }); };
+A.forgot = async () => { const r = await choose('PIN unutuldu', [['restore', 'Kayıt dosyası aç'], ['wipe', 'Her şeyi sil ve baştan başla', '', 'bad']], 'PIN olmadan kayıtlar açılamaz.'); if (r === 'restore') firstRestore(); if (r === 'wipe') A.wipe(); };
+let seed = null;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+/** Gizli sekmede tarayıcı kayıtları kapanınca siler; Safari bunu depolama erişimini reddederek belli eder. */
+const temporary = async () => { try { if (!navigator.storage?.getDirectory) return false; await navigator.storage.getDirectory(); return false; } catch { return true; } };
+async function welcome() { locked = true; const warn = store.remote() ? '' : await temporary() ? '<p class="note bad">Gizli sekmedesin. Burada yazdıkların silinir. Bu adresi normal sekmede aç.</p>' : ios && !installed ? '<p class="note">Önce Paylaş düğmesinden <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kese\'yi ana ekrandan aç.</p>' : ''; gate(`${warn}${seed ? btn('Excel kayıtlarımla başla', 'newVault', [true], 'pri') + btn('Boş başla', 'newVault') : btn('Başla', 'newVault', [], 'pri')}${btn('Kayıt dosyası aç', 'firstRestore', [], 'ghost')}`); }
+A.newVault = excel => form({ title: 'PIN belirle', fields: PINF, saveLabel: 'Başla', save: async v => { okPin(v); const S = excel ? await store.open(seed.backup, seed.key) : store.emptyState(); await store.createVault(v.pin, S); numPin(v.pin); await start(S); if (excel) store.pending.done(); } });
+const readBackup = async () => { busy = true; const f = await io.pickFile(''); busy = false; if (!f) return null; if (f.size > 5e7) throw new Error('Dosya çok büyük.'); try { return JSON.parse(await f.text()); } catch { throw new Error('Bu bir Kese dosyası değil.'); } };
+const firstRestore = A.firstRestore = async () => { const o = await readBackup(); if (!o) return; form({ title: 'Kayıt dosyası aç', fields: [{ k: 'pw', l: 'Dosya parolası', t: 'pass', ac: 'off', req: 1 }, ...PINF.map(f => ({ ...f, l: f.k === 'pin' ? 'Yeni PIN' : f.l }))], saveLabel: 'Aç', save: async v => { okPin(v); const S = await store.open(o, v.pw); if (await store.hasVault() && !await confirmBox('Mevcut kayıtlar değişsin mi?', 'Şu anki kayıtların yerine yedektekiler gelir.', 'Değiştir')) return false; await store.createVault(v.pin, S); numPin(v.pin); await start(S); toast('Kayıtlar açıldı'); } }); };
 
 /* ---- Genel eylemler ---- */
 A.lock = async () => { await store.flush(); lockScreen(); };
-A.go = to => { location.hash = '#/' + to; };
+A.go = to => app.go(to);
 A.tab = (id, k) => { app.ui.tabs[id] = k; app.render(); };
-A.month = m => { app.ui.month = m; if (route()[0] === 'ay') { history.replaceState(null, '', '#/ay/' + m); } app.render(); };
+A.month = m => { app.ui.month = m; app.ui.all = false; app.render(); };
 A.hide = () => commit(s => { s.settings.hide = !s.settings.hide; });
 A.set = async (k, v) => { await commit(s => { s.settings[k] = v; }); if (k === 'theme' || k === 'accent') theme(app.S.settings.theme, app.S.settings.accent); };
 A.move = (w, i, d) => commit(s => { const L = w === 'home' ? s.settings.home : V.navOrder(), [x] = L.splice(i, 1); L.splice(i + d, 0, x); if (w === 'nav') s.settings.nav = L.filter(x => x.on).map(x => x.id); });
 A.tier = i => { const t = app.S.settings.tiers, x = t[i], z = x || t.at(-1); form({ title: x ? 'Faiz oranlarını düzenle' : 'Yeni oran ekle', value: { from: x?.from || addM(ym(today()), 1), t1: z.t1, t2: z.t2, a: z.r[0], b: z.r[1], c: z.r[2], d: z.late[0], e: z.late[1], f: z.late[2] }, fields: [{ k: 'from', l: 'Geçerli olduğu ilk ay', t: 'month', req: 1 }, { k: 't1', l: 'Alt sınır (TL)', t: 'money', req: 1, half: 1 }, { k: 't2', l: 'Üst sınır (TL)', t: 'money', req: 1, half: 1 }, ...[['a', 'Alt sınıra kadar alışveriş %'], ['d', 'Gecikme %'], ['b', 'Orta dilim alışveriş %'], ['e', 'Gecikme %'], ['c', 'Üst dilim alışveriş %'], ['f', 'Gecikme %']].map(([k, l]) => ({ k, l, t: 'num', req: 1, min: 0, max: 100, half: 1 }))], save: async v => { if (v.t2 <= v.t1) throw new Error('Üst sınır alt sınırdan büyük olmalı.'); await commit(s => { const n = { from: v.from, t1: v.t1, t2: v.t2, r: [v.a, v.b, v.c], late: [v.d, v.e, v.f] }; s.settings.tiers = [...s.settings.tiers.filter((q, j) => j !== i && q.from !== v.from), n].sort((p, q) => p.from < q.from ? -1 : 1); }); toast('Kaydedildi'); }, del: x && t.length > 1 && (async () => { await commit(s => { s.settings.tiers.splice(i, 1); }); }) }); };
 A.pin = () => form({ title: 'PIN değiştir', fields: [{ k: 'old', l: 'Mevcut PIN', t: 'pass', ac: 'current-password', req: 1 }, ...PINF.map(f => f.k === 'pin' ? { ...f, l: 'Yeni PIN veya parola' } : f)], save: async v => { okPin(v); await store.changePin(v.old, v.pin); numPin(v.pin); toast('PIN değişti'); } });
-A.backup = () => form({ title: 'Şifreli yedek al', fields: [{ k: 'pin', l: 'Yedek parolası', t: 'pass', req: 1, h: 'En az 8 karakter. Geri yüklerken gerekir; unutmayın.' }, PINF[1]], saveLabel: 'Yedek dosyası oluştur', save: async v => { okPin(v, 8); const o = await store.seal(app.S, v.pin); busy = true; const ok = await io.saveFile(`kese-yedek-${today()}.json`, JSON.stringify(o), 'application/json'); busy = false; if (!ok) return false; await commit(s => { s.settings.lastBackup = today(); }); toast('Yedek hazırlandı. Güvenli bir yerde saklayın.'); } });
-A.restore = async () => { const o = await readBackup(); if (o) form({ title: 'Yedekten geri yükle', fields: [{ t: 'info', html: `<p>${o.at ? dTxt(iso(new Date(o.at))) + ' tarihli yedek.' : ''} Bu cihazdaki kayıtların yerine geçer. PIN değişmez.</p>` }, { k: 'pw', l: 'Yedek parolası', t: 'pass', ac: 'off', req: 1 }], saveLabel: 'Geri yükle', save: async v => { const S = await store.open(o, v.pw); if (!await confirmBox('Mevcut kayıtlar değiştirilsin mi?', 'Cihazdaki tüm kayıtlar yedektekilerle değişir.', 'Değiştir')) return false; await commit(() => { app.S = S; }); theme(S.settings.theme, S.settings.accent); toast('Yedek geri yüklendi'); } }); };
-A.wipe = async () => { if (!await confirmBox('Tüm veriler silinsin mi?', 'Bu cihazdaki tüm kayıtlar kalıcı olarak silinir. Geri alınamaz; yalnızca yedeğiniz varsa geri yükleyebilirsiniz.', 'Kalıcı olarak sil')) return; await store.flush(); await store.wipe(); try { localStorage.clear(); } catch { } location.hash = ''; location.reload(); };
+A.backup = () => form({ title: 'Kayıtları dosyaya kaydet', fields: [{ k: 'pin', l: 'Dosya parolası', t: 'pass', req: 1, ph: 'En az 8 karakter' }, { ...PINF[1], l: 'Parola tekrar' }], saveLabel: 'Dosyayı kaydet', save: async v => { okPin(v, 8); const o = await store.seal(app.S, v.pin); busy = true; const ok = await io.saveFile(`kese-kayitlar-${today()}.json`, JSON.stringify(o), 'application/json'); busy = false; if (!ok) return false; await commit(s => { s.settings.lastBackup = today(); }); toast('Dosya kaydedildi'); } });
+A.restore = async () => { const o = await readBackup(); if (o) form({ title: 'Kayıt dosyası aç', fields: [{ t: 'info', html: `<p>${o.at ? dTxt(iso(new Date(o.at))) + ' tarihli dosya.' : ''} Şu anki kayıtların yerine geçer.</p>` }, { k: 'pw', l: 'Dosya parolası', t: 'pass', ac: 'off', req: 1 }], saveLabel: 'Aç', save: async v => { const S = await store.open(o, v.pw); if (!await confirmBox('Mevcut kayıtlar değiştirilsin mi?', 'Şu anki kayıtlar silinir, yedektekiler gelir.', 'Değiştir')) return false; await commit(() => { app.S = S; }); theme(S.settings.theme, S.settings.accent); toast('Kayıtlar açıldı'); } }); };
+A.wipe = async () => { if (!await confirmBox('Tüm veriler silinsin mi?', 'Tüm kayıtların kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil')) return; await store.flush(); await store.wipe(); try { localStorage.clear(); } catch { } closeAll(); boot(); };
 A.notify = async () => { if (app.S.settings.notify && Notification.permission === 'granted') await commit(s => { s.settings.notify = false; }); else { const p = await Notification.requestPermission(); if (p !== 'granted') { toast('Bildirim izni verilmedi.'); return app.render(); } await commit(s => { s.settings.notify = true; }); toast('Bildirimler açık'); } await io.syncReminders(app.k, app.S); };
-A.ics = async () => { const r = await choose('Takvimde ne görünsün?', [[false, 'Yalnız "Ödeme günü"', 'Ad ve tutar yazılmaz.'], [true, 'Ödeme adı ve tutarı', 'Takviminiz buluta eşitleniyorsa bu bilgiler de gider.']]); if (r === null) return; busy = true; const ok = await io.saveFile('kese-odemeler.ics', io.ics(app.k, app.S.settings.remindDays, r), 'text/calendar'); busy = false; if (ok) toast('Takvim dosyası hazırlandı. Dosyayı açıp takvime ekleyin.'); };
-A.prices = async () => { if (!navigator.onLine) return toast('İnternet yok. Fiyatlar son hâliyle kaldı.'); const need = [...new Set(app.S.assets.map(a => a.sym).filter(Boolean))]; toast('Fiyatlar alınıyor'); let p; try { p = await io.fetchPrices(need); } catch { return toast('Fiyat kaynağına ulaşılamadı. Fiyatı elle girebilirsiniz.'); } let n = 0; await commit(s => { for (const a of s.assets) if (p[a.sym] > 0) { a.price = Math.round(p[a.sym] * (a.mult || 1) * 1e4) / 1e4; a.date = today(); n++; } }); toast(`${n} varlığın fiyatı güncellendi`); };
-A.update = async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return toast('Çevrimdışı kurulum etkin değil.'); try { await r.update(); } catch { return toast('Denetlemek için internet gerekir.'); } if (r.waiting || r.installing) offer(r); else toast('En güncel sürümü kullanıyorsunuz.'); };
+A.ics = async () => { const r = await choose('Takvimde ne görünsün?', [[false, 'Yalnız "Ödeme günü"', 'Ad ve tutar yazılmaz.'], [true, 'Ödeme adı ve tutarı', '']]); if (r === null) return; busy = true; const ok = await io.saveFile('kese-odemeler.ics', io.ics(app.k, app.S.settings.remindDays, r), 'text/calendar'); busy = false; if (ok) toast('Dosyayı açıp takvimine ekle'); };
+A.prices = async () => { if (!navigator.onLine) return toast('İnternet yok. Fiyatlar son hâliyle kaldı.'); const need = [...new Set(app.S.assets.map(a => a.sym).filter(Boolean))]; toast('Fiyatlar alınıyor'); let p; try { p = await io.fetchPrices(need); } catch { return toast('Fiyat kaynağına ulaşılamadı. Fiyatı elle yaz.'); } let n = 0; await commit(s => { for (const a of s.assets) if (p[a.sym] > 0) { a.price = Math.round(p[a.sym] * (a.mult || 1) * 1e4) / 1e4; a.date = today(); n++; } }); toast(`${n} varlığın fiyatı güncellendi`); };
+A.update = async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return toast('Çevrimdışı kurulum etkin değil.'); try { await r.update(); } catch { return toast('Denetlemek için internet gerekir.'); } if (r.waiting || r.installing) offer(r); else toast('Güncel.'); };
 A.export = async kind => {
   const per = app.ui.tabs.rapor || 'ay', m = app.ui.month, y = m.slice(0, 4), R = V.reportData(per, y, m), s = app.S, k = app.k, cn = id => s.cats.find(c => c.id === id)?.name || 'Diğer', acc = id => s.accounts.find(a => a.id === id)?.name || '', cd = id => { const c = s.cards.find(c => c.id === id); return c ? `${c.bank} ${c.name}`.trim() : ''; }, KIND = { income: 'Gelir', expense: 'Gider', loan: 'Kredi', card: 'Kart ödemesi', recv: 'Alacak tahsilatı', pay: 'Kişiye ödeme', transfer: 'Transfer', asset: 'Varlık al/sat', adjust: 'Bakiye düzeltme', principal: 'Borç ilk işlem' };
   const S1 = [['Ay', 'Devreden', 'Gelir', 'Tahsilat', 'Gider', 'Kart ödemesi', 'Kredi', 'Kişilere', 'Diğer', 'Kalan'], ...R.X.map(x => [mName(x.m), x.open, x.income.plan, x.recv.plan, x.expense.plan, x.card.plan, x.loan.plan, x.pay.plan, x.other, x.close])], S2 = [['Kategori', 'Tutar'], ...R.cats.map(([c, v]) => [cn(c), v])];
@@ -89,16 +92,27 @@ A.export = async kind => {
   busy = false; if (ok) toast('Dosya hazırlandı');
 };
 
+/** Kartın aylık toplam harcaması: önceden yazılmış harcamalar varsa içinde mi diye sorar */
+async function setTotal(id, m, txt) { const c = app.S.cards.find(c => c.id === id), r = app.k.cards[id].by[m], T = c.totals[m], n = parseNum(txt); if (!txt.trim()) return commit(s => { delete s.cards.find(c => c.id === id).totals[m]; }); if (!(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); }
+  let prev = T ? T.prev : true; const old = r2(r.entries.filter(e => e.date >= c.base.date).reduce((t, e) => t + e.amount, 0) + r.unbilled0);
+  if (!T && old) { const q = await choose(`Önceki ${num(old).replace(/,00$/, '')} TL bu tutarın içinde mi?`, [['in', 'Evet, toplamın içinde'], ['add', 'Hayır, toplama ekle']]); if (!q) return app.render(); prev = q === 'in'; }
+  const ids = new Set(r.entries.filter(e => !e.flow).map(e => e.id)); await commit(s => { s.cards.find(c => c.id === id).totals[m] = { amount: r2(n), prev, inst: T?.inst || false }; if (!T) s.spends.forEach(e => { if (ids.has(e.id)) e.mode = prev ? 'in' : 'add'; }); }); }
 /* ---- Olaylar ---- */
+document.addEventListener('toggle', e => { const f = e.target.dataset?.fold; if (f) app.ui.tabs['f' + f] = e.target.open; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.big input')) { e.preventDefault(); setTimeout(() => e.target.blur(), 60); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const f = A[b.dataset.a]; if (f) Promise.resolve().then(() => f(...JSON.parse(b.dataset.x || '[]'))).catch(x => { console.error(x); toast(x.message || 'İşlem tamamlanamadı.'); }); });
 document.addEventListener('change', e => { const t = e.target, d = t.dataset;
-  if ('month' in d && /^\d{4}-\d\d$/.test(t.value)) A.month(t.value);
+  if ('month' in d) { if (t.value === 'all') { app.ui.all = true; app.render(); } else A.month(t.value); }
+  if (d.plan) { const n = parseNum(t.value); if (t.value.trim() && !(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); } commit(s => { const p = s.cards.find(c => c.id === d.plan).plan; t.value.trim() ? p[d.m] = r2(n) : delete p[d.m]; }); }
+  if (d.total) setTotal(d.total, d.m, t.value);
+  if (d.tinst) commit(s => { s.cards.find(c => c.id === d.tinst).totals[d.m].inst = t.checked; });
+  if ('hide' in d) commit(s => { s.settings.hide = t.checked; });
   if ('hz' in d) commit(s => { s.settings.horizon = +t.value; });
   if (d.set) commit(s => { s.settings[d.set] = +t.value; });
   if ('accent' in d) A.set('accent', t.value);
   if (d.cmp) { const L = app.ui.cmp; if (t.checked && L.length >= 5) { t.checked = false; return toast('En fazla 5 senaryo karşılaştırılabilir.'); } app.ui.cmp = t.checked ? [...L, d.cmp] : L.filter(x => x !== d.cmp); app.render(); }
   if (d.ord === 'home') commit(s => { s.settings.home[d.i].on = t.checked; });
-  if (d.ord === 'nav') { const L = V.navOrder(); L[d.i].on = t.checked; const n = L.filter(x => x.on); if (n.length > 4 || !n.length) { t.checked = !t.checked; return toast(n.length ? 'Alt menüde en fazla 4 ekran olabilir.' : 'En az bir ekran seçin.'); } commit(s => { s.settings.nav = n.map(x => x.id); }); }
+  if (d.ord === 'nav') { const L = V.navOrder(); L[d.i].on = t.checked; const n = L.filter(x => x.on); if (!n.length) { t.checked = true; return; } commit(s => { s.settings.nav = n.map(x => x.id); }); }
 });
 document.addEventListener('visibilitychange', () => { document.body.classList.toggle('away', document.hidden && !locked);
   if (document.hidden) { hiddenAt = Date.now(); return; } if (locked) return;
@@ -107,9 +121,14 @@ document.addEventListener('visibilitychange', () => { document.body.classList.to
 bindCharts(document);
 
 /* ---- Servis çalışanı ---- */
-function offer(r) { const go = () => { const w = r.waiting; if (w) store.flush().then(() => w.postMessage('skip')); }; const ask = () => { if (r.waiting && navigator.serviceWorker.controller) toast('Yeni sürüm hazır. Kayıtlarınız korunur.', 'Güncelle', go); }; if (r.waiting) ask(); else r.installing?.addEventListener('statechange', ask); }
-if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { offer(r); r.addEventListener('updatefound', () => offer(r)); }).catch(console.error); }
+function offer(r) { const go = () => { const w = r.waiting; if (w) store.flush().then(() => w.postMessage('skip')); }; const ask = () => { if (r.waiting && navigator.serviceWorker.controller) toast('Yeni sürüm hazır. ', 'Güncelle', go); }; if (r.waiting) ask(); else r.installing?.addEventListener('statechange', ask); }
+if (!store.remote() && 'serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { offer(r); r.addEventListener('updatefound', () => offer(r)); }).catch(console.error); }
 
 theme();
-if (!crypto?.subtle || !window.indexedDB) root.innerHTML = '<div class="gate"><h1>Kese açılamadı</h1><p>Şifreli depolama için sayfa HTTPS üzerinden açılmalı ve tarayıcı gizli modda olmamalı.</p></div>';
-else store.hasVault().then(v => v ? lockScreen() : welcome()).catch(e => { root.innerHTML = `<div class="gate"><h1>Kese açılamadı</h1><p>Cihaz deposuna erişilemedi: ${esc(e?.message)}</p></div>`; });
+async function boot() {
+  locked = true; app.S = app.k = null; store.lock(); gate('<p class="mut">Yükleniyor</p>');
+  if (!crypto?.subtle) return gate('<p>Bu tarayıcıda açılamıyor. Tarayıcını güncelle.</p>');
+  try { if (await store.hasVault()) return lockScreen(); seed = await store.pending.get().catch(() => null); welcome(); }
+  catch (e) { gate(`<p>${esc(e.message)}</p>${btn('Tekrar dene', 'retry', [], 'pri')}`); }
+}
+A.retry = boot; boot();
