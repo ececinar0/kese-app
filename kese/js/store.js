@@ -32,7 +32,7 @@ export const TIERS = [{ from: '2026-12', t1: 30000, t2: 180000, r: [3.08, 3.58, 
 export const emptyState = (today = todayISO()) => ({
   v: VERSION, trackFrom: ym(today) + '-01',
   settings: { theme: 'auto', accent: '', horizon: 12, remindDays: 3, notify: false, autoLock: 2, hide: false, lastBackup: null, home: homeDef(), nav: NAV.map(x => x[0]), tiers: TIERS },
-  cats: DEFAULT_CATS, accounts: [{ id: 'ana', name: 'Hesabım', type: 'bank', opening: 0, date: ym(today) + '-01' }], moves: [], flows: [], cards: [], spends: [], insts: [], people: [], debts: [], assets: [], goals: [], scenarios: [],
+  rateFix: true, totInst: true, cats: DEFAULT_CATS, accounts: [{ id: 'ana', name: 'Hesabım', type: 'bank', opening: 0, date: ym(today) + '-01' }], moves: [], flows: [], cards: [], spends: [], insts: [], people: [], debts: [], assets: [], goals: [], scenarios: [],
 });
 /** Eski sürüm verisini yeni şemaya taşır; bilinmeyen alanlara dokunmaz. */
 export function migrate(s) {
@@ -45,8 +45,8 @@ export function migrate(s) {
     if (!out.flows.some(f => f.cat === 'burs')) out.cats = out.cats.filter(c => c.id !== 'burs');
     for (const c of e.cats.filter(c => c.type === 'income')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);
   }
-  // Oran sabittir. Otomatik (yasal) oranda ya da hatalı yüksek oranda kalan kartlar %4,25 ile başlar.
-  if (!s.rate425) { for (const c of out.cards) { if (c.rateMode === 'tcmb' || !(c.rate > 0) || c.rate > 5.1) Object.assign(c, { rate: 4.25, lateRate: 4.55 }); delete c.rateMode; delete c.rateAuto; } out.rate425 = true; }
+  // Oran sabit %4,25, gecikme %4,55. Bir kez bütün kartlara yazılır; sonra kullanıcının değiştirdiği kalır.
+  if (!s.rateFix) { for (const c of out.cards) { Object.assign(c, { rate: 4.25, lateRate: 4.55 }); delete c.rateMode; delete c.rateAuto; } out.rateFix = true; }
   if (!s.totInst) { for (const c of out.cards) for (const t of Object.values(c.totals || {})) t.inst = true; out.totInst = true; } // yazılan toplam taksitleri de kapsar
   if (!out.accounts.length) out.accounts = e.accounts;
   for (const c of e.cats.filter(c => c.type === 'system')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);

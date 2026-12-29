@@ -53,7 +53,7 @@ const ppIn = (e, ph = '') => `<input class="pi" inputmode="decimal" data-pp='${e
 const minNote = v => v > 0 ? `<small>Asgari ${num(v)}</small>` : '';
 const pg = (a, b, c, k = '') => `<div class="pg ${k}"><b>${a}</b><b>${b}</b><b>${c}</b></div>`, pgHead = '<div class="pg hd"><span>Borç</span><span>Ödeme</span><span>Kalan</span></div>', pgT = (l, t, k = '', min = 0) => `<div class="pt ${k}"><span>${l}</span>${pgHead}${pg(tl(t.debt) + minNote(min), tl(t.pay), tl(t.left))}</div>`;
 /** Ödemeden sonra kalan borç ve faiziyle sonraki aya geçecek tutar */
-const debtTail = (c, r) => { const n = K().cards[c.id].by[addM(r.m, 1)], f = n ? r2(n.interest + n.tax) : 0; return kv('Kalan borç', tl(Math.max(0, r.rest))) + (r.rest > .5 ? (f > 0 ? kvb('Faiz ve vergi', tl(f), 'why', c.id, n.m) : '') + kv('Sonraki aya eklenecek', tl(r.rest + f), 'big') : ''); };
+const debtTail = (c, r) => { const n = K().cards[c.id].by[addM(r.m, 1)], f = n ? r2(n.interest + n.tax) : 0; return kv('Kalan borç', tl(Math.max(0, r.rest))) + (r.rest > .5 ? (f > 0 ? kvb(`Faiz ve vergi<small>${c.real?.[n.m]?.interest != null ? 'Ekstrede yazdığın tutar' : `Aylık ${pct(E.rateFor(S(), c).r)} faiz ${tl(n.interest)}, vergi ${tl(n.tax)}`}</small>`, tl(f), 'why', c.id, n.m) : '') + kv('Sonraki aya eklenecek', tl(r.rest + f), 'big') : ''); };
 const rateRow = (c, r) => kvb('Faiz oranı (aylık)', pct(E.rateFor(S(), c).r), 'cardRate', c.id);
 const stmtName = r => r.real || r.isBase ? 'Ekstre borcu' : 'Tahmini ekstre borcu', carried = r => !r.isBase && r.carry > .5 ? `<small>${tl(r.carry + r.interest + r.tax)} önceki aydan, faiziyle</small>` : '';
 const planCard = x => { const { c, r } = x, own = typeof r.planSet === 'number', ev = { src: 'card', id: c.id, key: r.m, name: cname(c), planned: x.pay };
