@@ -166,12 +166,12 @@ A.cardEdit = id => { if (!id) return cardNew(); const c = by('cards', id), t0 = 
 /** Yazılan tutar o ayın toplamı olur: önceki toplamın yerine geçer, listedekiler üstüne eklenmez. n null ise toplam silinir. */
 const setTotal = A.setTotal = async (id, m, n) => { const r = app.k.cards[id].by[m], c = by('cards', id), ids = new Set(r.entries.filter(e => !e.flow).map(e => e.id)), rows = new Set([...r.inst, ...r.entries.filter(e => e.flow)].map(e => e.id));
   await commit(s => { const x = s.cards.find(x => x.id === id), R = x.real?.[m];
-    if (R?.spend != null && n != null) { R.spend = n; const i = Math.max(0, R.bal - r.carry - n); R.interest = r2(i / (1 + taxOf(c) / 100)); R.tax = r2(i - R.interest); return; }
+    if (R?.spend != null && n != null) { R.spend = n; const i = Math.max(0, R.bal - r.carry - n); R.interest = r2(i / (1 + taxOf(c) / 100)); R.tax = r2(i - R.interest); }
     for (const f of [...s.insts, ...s.flows]) if (rows.has(f.id)) { if (f.out) delete f.out[m]; if (f.out && !Object.keys(f.out).length) delete f.out; }
     for (const e of s.spends) if (ids.has(e.id)) { delete e.off; e.mode = n == null ? 'add' : 'in'; }
     if (n == null) delete x.totals[m]; else x.totals[m] = { amount: r2(n), prev: true, inst: true }; }); done(n == null ? 'Toplam silindi' : 'Toplam değişti'); };
 A.total = (id, m) => { const c = by('cards', id), r = app.k.cards[id].by[m]; if (!r) return; if (r.isBase) return A.cardEdit(id);
-  form({ title: 'Toplamı güncelle', value: { amount: r2(r.spend + r.instAdded) || null }, fields: [{ t: 'info', html: `<p class="mut">${esc(`${c.bank} ${c.name}`.trim())}: ${dTxt(addDays(E.cutDate(c, addM(m, -1)), 1))} – ${dTxt(r.cut)}</p>` }, { k: 'amount', l: `${mName(m)} toplam harcaması`, t: 'money', req: 1, min: 0 }, { t: 'info', html: '<p class="mut">Şu ana kadar yazılan harcama ve taksitler buna yeniden eklenmez. Sonra ekleyeceklerin eklenir.</p>' }],
+  form({ title: 'Toplamı güncelle', value: { amount: r2(r.spend + r.instAdded) || null }, fields: [{ t: 'info', html: `<p class="mut">${esc(`${c.bank} ${c.name}`.trim())}: ${dTxt(addDays(E.cutDate(c, addM(m, -1)), 1))} – ${dTxt(r.cut)}</p>` }, { k: 'amount', l: `${mName(m)} toplam harcaması`, t: 'money', req: 1, min: 0 }, { t: 'info', html: '<p class="mut">Yazdığın tutar Diğer olarak kaydedilir. Şu ana kadarki harcama ve taksitler toplama dahil edilmez, sonra ekleyeceklerin eklenir.</p>' }],
     save: v => setTotal(id, m, v.amount), del: r.total && (() => setTotal(id, m, null)), delLabel: 'Toplamı sil' }); };
 const delItem = async (kind, id) => { const list = { spend: 'spends', inst: 'insts', flow: 'flows' }[kind];
   if (!await confirmBox(kind === 'spend' ? 'Harcama silinsin mi?' : kind === 'inst' ? 'Taksitli alışveriş silinsin mi?' : 'Kayıt silinsin mi?', kind === 'spend' ? 'Bu kayıt silinecek.' : 'Geçmiş aylar dahil tamamı silinecek.')) return false;

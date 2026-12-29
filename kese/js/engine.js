@@ -87,7 +87,7 @@ export function accrue({ bal, min, pays, cut, due, next, r, late, flat }) {
   seg(next);
   return r2(i);
 }
-/** Kaydın aylık toplamdaki yeri: 'add' eklenir, 'in' yazılan toplamın içindedir (yeniden eklenmez), 'off' toplam yazılmamış ayda sayılmaz. */
+/** Kaydın aylık toplamdaki yeri: 'add' eklenir, 'in' toplam yazılırken dışarıda bırakılmıştır, 'off' toplam yazılmamış ayda sayılmaz. */
 export const place = (e, T, m, kind) => { const o = e.out?.[m], off = kind === 'spend' ? !!e.off : o === 'off'; if (!T) return off ? 'off' : 'add'; return off || (kind === 'spend' ? e.mode === 'in' : o ?? (kind === 'flow' ? T.prev : T.inst)) ? 'in' : 'add'; };
 /** Kartın ekstre ekstre defteri. Gerçek ekstre girilen aylarda gerçek değer esas alınır, tahmin yanında saklanır. */
 export function cardLedger(S, c, upto, today) {
@@ -107,18 +107,17 @@ export function cardLedger(S, c, upto, today) {
       row.inst = insts.filter(i => i.m === m); row.instSum = sum(row.inst, i => i.amount);
       const live = row.entries.filter(e => e.date >= b.date), u0 = m === addM(b.m, 1) ? r2(b.cur - b.stmt) : 0;
       for (const e of row.entries) e.at = place(e, T, m, e.flow ? 'flow' : 'spend'); for (const i of row.inst) i.at = place(i, T, m, 'inst');
-      const isIn = e => e.at === 'in', instIn = sum(row.inst.filter(isIn), i => i.amount);
-      const inn = sum(live.filter(isIn), e => e.amount), add = sum(live.filter(e => e.at === 'add'), e => e.amount);
+            const add = sum(live.filter(e => e.at === 'add'), e => e.amount);
       row.unbilled0 = u0; row.total = T || null;
       row.spend = T ? r2(T.amount + add + (T.prev ? 0 : u0)) : r2(add + u0);
-      row.inSum = inn; row.over = T ? r2(Math.max(0, inn + instIn - T.amount)) : 0;
-      row.detailless = T ? r2(Math.max(0, T.amount - inn - instIn)) : 0;
+      // Diğer: yazılan toplamın kendisi. Listedekiler dahil edilince ya da çıkarılınca değişmez.
+      row.detailless = T ? r2(T.amount) : 0;
       row.instAdded = sum(row.inst.filter(i => i.at === 'add'), i => i.amount);
       row.carry = prev.rest;
       const { r, late } = rateFor(S, c, prev.m, prev.bal);
       row.rate = r;
       // Ekstreden girilen dönem içi harcama (taksitler dahil) kayıtların yerine geçer
-      if (real?.spend != null) { const known = r2(sum(live, e => e.amount) + u0 + row.instSum); row.spend = r2(real.spend); row.instAdded = 0; row.over = 0; row.detailless = r2(Math.max(0, real.spend - known)); }
+      if (real?.spend != null) { const known = r2(add + (T ? 0 : u0) + row.instAdded); row.spend = r2(real.spend); row.instAdded = 0; row.detailless = r2(Math.max(0, real.spend - known)); }
       row.interest = accrue({ bal: prev.bal, min: prev.min, pays: prev.flow, cut: prev.cut, due: prev.due, next: cut, r, late, flat: c.dayCount === false });
       row.tax = r2(row.interest * ((+c.kkdf || 0) + (+c.bsmv || 0)) / 100);
       row.estInterest = row.interest; row.estTax = row.tax;
@@ -259,15 +258,14 @@ export class Calc {
     const { S } = this, out = [];
     for (const e of this.events) if ((e.kind === 'expense' || e.kind === 'loan') && e.bm === m) out.push({ cat: e.cat, amount: e.actual ?? e.planned, name: e.name, src: 'Nakit', date: e.date, plan: e.status !== 'done', ref: ['ev', e.src, e.id, e.key, e.status] });
     for (const c of S.cards) {
-      const r = this.cards[c.id].by[m], T = r?.total, nm = `${c.bank} ${c.name}`.trim(), add = (kind, x, e) => { const at = place(e, T, m, kind); out.push({ card: c.id, in: at === 'in', off: at === 'off', ref: ['item', kind, e.id, c.id, m], ...x }); };
+      const r = this.cards[c.id].by[m], T = r?.total, nm = `${c.bank} ${c.name}`.trim(), add = (kind, x, e) => { const at = place(e, T, m, kind); out.push({ card: c.id, off: at !== 'add', ref: ['item', kind, e.id, c.id, m], ...x }); };
       for (const e of S.spends) if (e.cardId === c.id && stmtMonth(c, e.date) === m) add('spend', { cat: e.cat, amount: e.amount, name: e.desc, src: 'Kart', date: e.date }, e);
       for (const f of S.flows) if (f.kind === 'expense' && f.method === 'card' && f.cardId === c.id) for (const o of occurrences(f, addM(m, 1))) if (o.date >= (f.trackFrom || '') && stmtMonth(c, o.date) === m) add('flow', { cat: f.cat, amount: o.planned, name: f.name, src: 'Kart', date: o.date }, f);
       for (const i of S.insts) if (i.cardId === c.id) for (const p of instPlan(i, c)) if (p.m === m) add('inst', { cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m) }, i);
       if (!r) continue;
       const u0 = r.real && r.detailless ? 0 : r2((r.unbilled0 || 0) - sum(r.entries.filter(e => e.date < c.base.date), e => e.amount));
-      if (u0 > 0 && !T?.prev) out.push({ cat: 'detaysiz', amount: u0, name: 'Diğer', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
-      if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${nm} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
-      if (r.over > 0) out.push({ cat: 'detaysiz', amount: -r.over, over: true, name: 'Diğer', src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
+      if (u0 > 0 && !T?.prev) out.push({ cat: 'detaysiz', amount: u0, name: 'Diğer', note: 'Kart eklenirken yazdığın tutar', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
+      if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${nm} diğer`, note: S.cards.find(x => x.id === c.id).real?.[m]?.spend != null ? 'Ekstrede olup listede yazmayanlar' : 'Toplamı güncellerken yazdığın tutar', src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
       if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${nm} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
     }
     return all ? out : out.filter(x => !x.off);

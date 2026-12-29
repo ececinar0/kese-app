@@ -23,7 +23,7 @@ test('kart: tam ödemede faiz yok; ödeme değişince sonraki aylar güncellenir
 test('harcama: toplamın içinde / toplama ekle çift saymaz', () => {
   const sp = [{ id: 1, cardId: 'k', date: '2027-01-08', amount: 300, desc: 'x', cat: 'market', mode: 'in' }, { id: 2, cardId: 'k', date: '2027-01-09', amount: 200, desc: 'y', cat: 'market', mode: 'add' }];
   const S = st({ spends: sp, cards: [card({ totals: { '2027-02': { amount: 1000, prev: true } } })] }), r = E.cardLedger(S, S.cards[0], '2027-02', T).by['2027-02'];
-  assert.equal(r.spend, 1200); assert.equal(r.detailless, 700);
+  assert.equal(r.spend, 1200); assert.equal(r.detailless, 1000);
   assert.equal(E.cardLedger(S, card(), '2027-02', T).by['2027-02'].spend, 500);
   const k = new E.Calc(S, T); assert.equal(U.sum([...k.spending('2027-01'), ...k.spending('2027-02')].filter(x => x.src === 'Kart'), x => x.amount), 1200);
 });
@@ -90,8 +90,8 @@ test('Yazılan toplam kesindir; kayıt toplama eklenir, çıkarılır', () => {
   const g = o => { const s = S(o), r = E.cardLedger(s, s.cards[0], '2027-04', T).by['2027-02'], k = new E.Calc(s, T); const v = r.spend + r.instAdded; assert.equal(U.sum(k.spending('2027-02').filter(x => x.src !== 'Faiz' && x.card), x => x.amount), v); return v; };
   assert.equal(g({ mode: 'in' }), 1000); assert.equal(g({ mode: 'add' }), 1100); assert.equal(g({ off: true }), 1000);
 });
-test('Diğer = toplam − listede yazanlar (kart eklenirken yazılan dönem içi borç düşülmez)', () => {
+test('Diğer = güncellenirken yazılan toplam; dahil edip çıkarmak onu değiştirmez', () => {
   const run = (amount, out, T0 = true) => { const s = st({ insts: [1, 2, 3].map(n => ({ id: 'i' + n, cardId: 'k', desc: 't', total: 9990, count: 3, date: '2027-01-08', first: '2027-02', out: { '2027-02': out } })), cards: [card({ base: { m: '2027-01', date: '2027-01-06', stmt: 10000, cur: 70691.33 }, totals: T0 ? { '2027-02': { amount, prev: true, inst: true } } : {} })] }), k = new E.Calc(s, T), r = k.cards.k.by['2027-02'], L = k.spending('2027-02').filter(x => x.card && x.src !== 'Faiz');
     return [U.r2(r.spend + r.instAdded), U.r2(U.sum(L, x => x.amount)), L.filter(x => x.cat === 'detaysiz').map(x => x.amount)]; };
-  assert.deepEqual(run(50701.33, false), [60691.33, 60691.33, [50701.33]]); assert.deepEqual(run(60691.33, true), [60691.33, 60691.33, [50701.33]]); assert.deepEqual(run(5000, true), [5000, 5000, [-4990]]);
+  assert.deepEqual(run(50701.33, false), [60691.33, 60691.33, [50701.33]]); assert.deepEqual(run(60691.33, true), [60691.33, 60691.33, [60691.33]]); assert.deepEqual(run(5000, true), [5000, 5000, [5000]]);
 });
