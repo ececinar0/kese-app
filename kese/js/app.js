@@ -1,7 +1,7 @@
 // Açılış, kilit, yönlendirme ve genel eylemler.
-import * as store from './store.js'; import { app, commit, recalc, today } from './state.js'; import * as V from './views.js'; import { A, scOpen } from './forms.js';
+import * as store from './store.js'; import { app, commit, recalc, today, dropUndo } from './state.js'; import * as V from './views.js'; import { A, scOpen } from './forms.js';
 import { icon, btn, toast, form, sheet, choose, confirmBox, closeAll, h } from './ui.js'; import { bindCharts } from './charts.js'; import * as io from './io.js';
-import * as E from './engine.js'; import { esc, ym, addM, mName, clone, r2, num, dTxt, parseNum, iso } from './util.js';
+import * as cloud from './cloud.js'; import * as E from './engine.js'; import { esc, ym, addM, mName, clone, r2, num, dTxt, parseNum, iso } from './util.js';
 const root = document.getElementById('app'), ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 let hiddenAt = 0, busy = false, day = today(), locked = true;
 
@@ -45,7 +45,7 @@ const okPin = (v, n = 4) => { if (v.pin.length < n) throw new Error(n === 4 ? 'P
 const numPin = p => ls.set('kese-num', /^\d+$/.test(p) ? '1' : '');
 async function start(S) {
   app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); if (!app.k.month(app.ui.month).ev.length && !S.cards.some(c => app.k.cards[c.id].last.missed > .5) && app.k.month(addM(app.ui.month, 1)).ev.length) app.ui.month = addM(app.ui.month, 1); theme(S.settings.theme, S.settings.accent); lastR = ''; route = ['ozet']; app.ui.sc = null; app.render();
-  if (auto) await store.save(app.S).catch(app.onSaveError); io.syncReminders(app.k, app.S).catch(console.error);
+  if (auto) await store.save(app.S).catch(app.onSaveError); cloud.sync(); io.syncReminders(app.k, app.S).catch(console.error);
 }
 /** "Günü gelince gerçekleşti say" işaretli kayıtlar */
 function realize(S) { const t = today(); let n = 0; for (const f of S.flows) if (f.auto && f.method === 'account' && !f.closed) for (const o of E.occurrences(f, ym(t))) if (!o.done && o.date <= t && o.date >= (f.trackFrom || S.trackFrom)) { ((f.occ ||= {})[o.key] ||= {}).done = { date: o.date, amount: o.planned, planned: o.planned, acc: f.accId }; n++; } return n; }
@@ -56,12 +56,42 @@ function lockScreen() {
   const f = root.querySelector('form'), p = f.querySelector('input'), er = f.querySelector('.err'); p.focus();
   f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Açılıyor'; er.textContent = ''; try { await start(await store.unlock(p.value)); } catch (x) { er.textContent = x.message; p.value = ''; p.focus(); } finally { b.disabled = false; b.textContent = 'Aç'; } };
 }
-A.forgot = async () => { const r = await choose('PIN unutuldu', [['restore', 'Kayıt dosyası aç'], ['wipe', 'Her şeyi sil ve baştan başla', '', 'bad']], 'PIN olmadan kayıtlar açılamaz.'); if (r === 'restore') firstRestore(); if (r === 'wipe') A.wipe(); };
+A.forgot = async () => { const r = await choose('PIN unutuldu', [...(cloud.enabled() ? [['login', 'E-postayla giriş yap', 'Kayıtların hesabından gelir, yeni PIN belirlersin.']] : []), ['restore', 'Kayıt dosyası aç'], ['wipe', 'Her şeyi sil ve baştan başla', '', 'bad']], 'PIN olmadan kayıtlar açılamaz.'); if (r === 'login') A.login(); if (r === 'restore') firstRestore(); if (r === 'wipe') A.wipe(); };
 let seed = null;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 /** Gizli sekmede tarayıcı kayıtları kapanınca siler; Safari bunu depolama erişimini reddederek belli eder. */
 const temporary = async () => { try { if (!navigator.storage?.getDirectory) return false; await navigator.storage.getDirectory(); return false; } catch { return true; } };
-async function welcome() { locked = true; const warn = store.remote() ? '' : await temporary() ? '<p class="note bad">Gizli sekmedesin. Burada yazdıkların silinir. Bu adresi normal sekmede aç.</p>' : ios && !installed ? '<p class="note">Önce Paylaş düğmesinden <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kese\'yi ana ekrandan aç.</p>' : ''; gate(`${warn}${seed ? btn('Excel kayıtlarımla başla', 'newVault', [true], 'pri') + btn('Boş başla', 'newVault') : btn('Başla', 'newVault', [], 'pri')}${btn('Kayıt dosyası aç', 'firstRestore', [], 'ghost')}`); }
+async function welcome() { locked = true; const warn = store.remote() ? '' : await temporary() ? '<p class="note bad">Gizli sekmedesin. Burada yazdıkların silinir. Bu adresi normal sekmede aç.</p>' : ios && !installed ? '<p class="note">Önce Paylaş düğmesinden <b>Ana Ekrana Ekle</b>\'ye dokun, sonra Kese\'yi ana ekrandan aç.</p>' : ''; gate(cloud.enabled() ? `${btn('E-postayla giriş yap', 'login', [], 'pri')}${btn('Yeni hesap aç', 'login', [true])}${btn('Kayıt dosyası aç', 'firstRestore', [], 'ghost')}${btn('Hesapsız kullan', 'noAccount', [], 'ghost')}` : `${warn}${seed ? btn('Excel kayıtlarımla başla', 'newVault', [true], 'pri') + btn('Boş başla', 'newVault') : btn('Başla', 'newVault', [], 'pri')}${btn('Kayıt dosyası aç', 'firstRestore', [], 'ghost')}`); }
+A.noAccount = async () => { if (await choose('Hesapsız kullan', [['no', 'Hesap açacağım', '', 'pri'], ['yes', 'Yine de hesapsız başla']], `Kayıtların yalnızca burada durur. ${ios && !installed ? 'Ana ekrandaki Kese\'de görünmezler. ' : ''}Telefon değişirse veya simge silinirse geri gelmez.`) === 'yes') A.newVault(); };
+/* ---- Hesap ---- */
+const askPin = (title, save) => form({ title, fields: PINF, saveLabel: 'Başla', save: async v => { okPin(v); await save(v.pin); numPin(v.pin); } });
+/** Giriş ya da üyelik. Telefonda açık kayıt varsa hesapla nasıl birleşeceğini sorar. */
+A.login = (isNew = false) => form({ title: isNew ? 'Yeni hesap' : 'Giriş yap', value: { email: cloud.user()?.email || '' }, fields: [{ k: 'email', l: 'E-posta', t: 'email', req: 1 }, { k: 'pw', l: 'Şifre', t: 'pass', ac: isNew ? 'new-password' : 'current-password', req: 1, ph: isNew ? 'En az 6 karakter' : '' }, ...(isNew ? [{ k: 'pw2', l: 'Şifre tekrar', t: 'pass', req: 1 }] : [])], saveLabel: isNew ? 'Hesap aç' : 'Giriş yap',
+  extra: isNew ? null : { label: 'Şifremi unuttum', skip: true, fn: async v => { if (!v.email.trim()) throw new Error('Önce e-postanı yaz.'); await cloud.reset(v.email); await choose('E-postanı kontrol et', [['ok', 'Tamam']], `${esc(v.email.trim())} adresinde hesap varsa şifre yenileme bağlantısı gönderildi. Gelmezse Spam klasörüne bak.`); return false; } },
+  save: async v => {
+    if (isNew && v.pw !== v.pw2) throw new Error('İki şifre aynı değil.');
+    const a = isNew ? await cloud.signUp(v.email, v.pw) : await cloud.signIn(v.email, v.pw), r = isNew ? null : await cloud.pull(a), mine = app.S;
+    if (mine) { // telefonda açık kayıt var
+      let use = 'here'; if (r) { use = await choose('Hangi kayıtlar kalsın?', [['cloud', 'Hesabımdaki kayıtlar', 'Bu telefondakiler silinir.'], ['here', 'Bu telefondaki kayıtlar', 'Hesaptakilerin yerine geçer.']], 'Emin değilsen Vazgeç\'e basıp önce kayıtları dosyaya kaydet.'); if (!use) return false; }
+      if (use === 'cloud') { await swap(r.state); await cloud.adopt({ ...a, stamp: r.stamp }); toast('Hesabındaki kayıtlar açıldı'); }
+      else { const stamp = await cloud.push(app.S, a, true); await cloud.adopt({ ...a, stamp }); toast('Kayıtların hesabına yüklendi'); } app.render(); return;
+    }
+    // Kilitli eski kayıtlar silinecekse önce söyler
+    const u = cloud.user(); if (await store.hasVault() && (!u || u.uid !== a.uid || u.dirty) && !await confirmBox('Bu telefondaki kayıtlar silinsin mi?', 'Burada hesabına gönderilmemiş kayıtlar var. Devam edersen yerlerine hesabındakiler gelir.', 'Devam et')) return false;
+    const S = r ? store.migrate(r.state) : store.emptyState(), stamp = r ? r.stamp : await cloud.push(S, a);
+    setTimeout(() => askPin('Bu telefon için PIN', async pin => { await store.createVault(pin, S); await cloud.adopt({ ...a, stamp }); await start(S); toast(r ? 'Kayıtların geldi' : 'Hesabın hazır'); }), 30);
+  } });
+/** Hesaptan gelen kayıtları telefondakinin yerine koyar; yeniden gönderilmez. */
+const swap = async st => { const S = store.migrate(st); realize(S); await store.save(S); app.S = S; dropUndo(); recalc(); theme(S.settings.theme, S.settings.accent); if (!document.querySelector('dialog[open]')) app.render(); };
+A.syncNow = async () => { await cloud.sync(); toast(syncTxt()); };
+A.signOut = async () => { await cloud.sync(); if (cloud.user()?.dirty) return toast('Son değişiklikler hesabına gönderilemedi. İnternet varken tekrar dene.'); if (!await confirmBox('Çıkış yapılsın mı?', 'Bu telefondaki kayıtlar silinir. Hesabında durur, giriş yapınca geri gelir.', 'Çıkış yap')) return; await cloud.signOut(); await store.wipe(); closeAll(); boot(); };
+A.delAccount = async () => { if (!await confirmBox('Hesap silinsin mi?', 'Hesabın ve hesabındaki kayıtlar kalıcı olarak silinir. Bu telefondaki kayıtlar kalır.', 'Hesabı sil')) return; await cloud.remove(); app.render(); toast('Hesap silindi'); };
+let sy = { s: 'ok' }; const syncTxt = () => ({ ok: 'Kayıtların hesabında güncel', off: 'İnternet gelince gönderilecek', auth: 'Yeniden giriş yapman gerekiyor', ask: 'Hangi kayıtların kalacağını seçmedin', err: 'Eşitlenemedi: ' + (sy.m || '') })[sy.s]; app.syncTxt = syncTxt;
+cloud.attach({ state: () => locked ? null : app.S, status: (s, m) => { const was = sy.s; sy = { s, m }; if (locked) return; if ((s === 'auth' || s === 'err') && was !== s) toast(syncTxt(), s === 'auth' ? 'Giriş yap' : '', () => A.login()); const el = document.querySelector('[data-sync]'); if (el) el.textContent = syncTxt(); },
+  ask: () => choose('Kayıtlar başka bir cihazda da değişmiş', [['cloud', 'Diğer cihazdakini kullan', 'Buradaki son değişiklikler silinir.'], ['here', 'Buradakini kullan', 'Diğer cihazdaki son değişiklikler silinir.']]),
+  replace: swap });
+app.saved = () => cloud.changed();
+addEventListener('online', () => cloud.sync());
 A.newVault = excel => form({ title: 'PIN belirle', fields: PINF, saveLabel: 'Başla', save: async v => { okPin(v); const S = excel ? await store.open(seed.backup, seed.key) : store.emptyState(); await store.createVault(v.pin, S); numPin(v.pin); await start(S); if (excel) store.pending.done(); } });
 const readBackup = async () => { busy = true; const f = await io.pickFile(''); busy = false; if (!f) return null; if (f.size > 5e7) throw new Error('Dosya çok büyük.'); try { return JSON.parse(await f.text()); } catch { throw new Error('Bu bir Kese dosyası değil.'); } };
 const firstRestore = A.firstRestore = async () => { const o = await readBackup(); if (!o) return; form({ title: 'Kayıt dosyası aç', fields: [{ k: 'pw', l: 'Dosya parolası', t: 'pass', ac: 'off', req: 1 }, ...PINF.map(f => ({ ...f, l: f.k === 'pin' ? 'Yeni PIN' : f.l }))], saveLabel: 'Aç', save: async v => { okPin(v); const S = await store.open(o, v.pw); if (await store.hasVault() && !await confirmBox('Mevcut kayıtlar değişsin mi?', 'Şu anki kayıtların yerine yedektekiler gelir.', 'Değiştir')) return false; await store.createVault(v.pin, S); numPin(v.pin); await start(S); toast('Kayıtlar açıldı'); } }); };
@@ -78,7 +108,7 @@ A.tier = i => { const t = app.S.settings.tiers, x = t[i], z = x || t.at(-1); for
 A.pin = () => form({ title: 'PIN değiştir', fields: [{ k: 'old', l: 'Mevcut PIN', t: 'pass', num: ls.get('kese-num') === '1', ac: 'current-password', req: 1 }, ...PINF.map(f => f.k === 'pin' ? { ...f, l: 'Yeni PIN' } : f)], save: async v => { okPin(v); await store.changePin(v.old, v.pin); numPin(v.pin); toast('PIN değişti'); } });
 A.backup = () => form({ title: 'Kayıtları dosyaya kaydet', fields: [{ k: 'pin', l: 'Dosya parolası', t: 'pass', req: 1, ph: 'En az 8 karakter' }, { ...PINF[1], l: 'Parola tekrar', num: 0 }], saveLabel: 'Dosyayı kaydet', save: async v => { okPin(v, 8); const o = await store.seal(app.S, v.pin); busy = true; const ok = await io.saveFile(`kese-kayitlar-${today()}.json`, JSON.stringify(o), 'application/json'); busy = false; if (!ok) return false; await commit(s => { s.settings.lastBackup = today(); }); toast('Dosya kaydedildi'); } });
 A.restore = async () => { const o = await readBackup(); if (o) form({ title: 'Kayıt dosyası aç', fields: [{ t: 'info', html: `<p>${o.at ? dTxt(iso(new Date(o.at))) + ' tarihli dosya.' : ''} Şu anki kayıtların yerine geçer.</p>` }, { k: 'pw', l: 'Dosya parolası', t: 'pass', ac: 'off', req: 1 }], saveLabel: 'Aç', save: async v => { const S = await store.open(o, v.pw); if (!await confirmBox('Mevcut kayıtlar değiştirilsin mi?', 'Şu anki kayıtlar silinir, yedektekiler gelir.', 'Değiştir')) return false; await commit(() => { app.S = S; }); theme(S.settings.theme, S.settings.accent); toast('Kayıtlar açıldı'); } }); };
-A.wipe = async () => { if (!await confirmBox('Tüm veriler silinsin mi?', 'Tüm kayıtların kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil')) return; await store.flush(); await store.wipe(); try { localStorage.clear(); } catch { } closeAll(); boot(); };
+A.wipe = async () => { if (!await confirmBox('Tüm veriler silinsin mi?', 'Tüm kayıtların kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil')) return; await store.flush(); await cloud.signOut(); await store.wipe(); try { localStorage.clear(); } catch { } closeAll(); boot(); };
 A.notify = async () => { if (app.S.settings.notify && Notification.permission === 'granted') await commit(s => { s.settings.notify = false; }); else { const p = await Notification.requestPermission(); if (p !== 'granted') { toast('Bildirim izni verilmedi.'); return app.render(); } await commit(s => { s.settings.notify = true; }); toast('Bildirimler açık'); } await io.syncReminders(app.k, app.S); };
 A.ics = async () => { const r = await choose('Takvimde ne görünsün?', [[false, 'Yalnız "Ödeme günü"', 'Ad ve tutar yazılmaz.'], [true, 'Ödeme adı ve tutarı', '']]); if (r === null) return; busy = true; const ok = await io.saveFile('kese-odemeler.ics', io.ics(app.k, app.S.settings.remindDays, r), 'text/calendar'); busy = false; if (ok) toast('Dosyayı açıp takvimine ekle'); };
 A.prices = async () => { if (!navigator.onLine) return toast('İnternet yok. Fiyatlar son hâliyle kaldı.'); const need = [...new Set(app.S.assets.map(a => a.sym).filter(Boolean))]; toast('Fiyatlar alınıyor'); let p; try { p = await io.fetchPrices(need); } catch { return toast('Fiyat kaynağına ulaşılamadı. Fiyatı elle yaz.'); } let n = 0; await commit(s => { for (const a of s.assets) if (p[a.sym] > 0) { a.price = Math.round(p[a.sym] * (a.mult || 1) * 1e4) / 1e4; a.date = today(); n++; } }); toast(`${n} varlığın fiyatı güncellendi`); };
@@ -120,20 +150,20 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset;
   if (d.ord === 'nav') { const L = V.navOrder(); L[d.i].on = t.checked; const n = L.filter(x => x.on); if (!n.length) { t.checked = true; return; } commit(s => { s.settings.nav = n.map(x => x.id); }); }
 });
 document.addEventListener('visibilitychange', () => { document.body.classList.toggle('away', document.hidden && !locked);
-  if (document.hidden) { hiddenAt = Date.now(); return; } if (locked) return;
+  if (document.hidden) { hiddenAt = Date.now(); if (!locked && cloud.user()?.dirty) cloud.sync(); return; } if (locked) return;
   if (!busy && Date.now() - hiddenAt > app.S.settings.autoLock * 6e4) return A.lock();
-  if (day !== today()) store.flush().then(() => start(app.S)); });
+  if (day !== today()) store.flush().then(() => start(app.S)); else cloud.sync(); });
 bindCharts(document);
 
 /* ---- Servis çalışanı ---- */
 function offer(r) { const go = () => { const w = r.waiting; if (w) store.flush().then(() => w.postMessage('skip')); }; const ask = () => { if (r.waiting && navigator.serviceWorker.controller) toast('Yeni sürüm hazır. ', 'Güncelle', go); }; if (r.waiting) ask(); else r.installing?.addEventListener('statechange', ask); }
-if (!store.remote() && 'serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { offer(r); r.addEventListener('updatefound', () => offer(r)); }).catch(console.error); }
+if (!store.remote() && 'serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { if (!r) return; offer(r); r.addEventListener('updatefound', () => offer(r)); }).catch(console.error); }
 
 theme();
 async function boot() {
   locked = true; app.S = app.k = null; store.lock(); gate('<p class="mut">Yükleniyor</p>');
   if (!crypto?.subtle) return gate('<p>Bu tarayıcıda açılamıyor. Tarayıcını güncelle.</p>');
-  try { if (await store.hasVault()) return lockScreen(); seed = await store.pending.get().catch(() => null); welcome(); }
+  try { await cloud.load(); if (await store.hasVault()) return lockScreen(); seed = await store.pending.get().catch(() => null); welcome(); }
   catch (e) { gate(`<p>${esc(e.message)}</p>${btn('Tekrar dene', 'retry', [], 'pri')}`); }
 }
 A.retry = boot; boot();

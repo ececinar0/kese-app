@@ -1,6 +1,6 @@
 # Kese
 
-Kişisel bütçe, kart, borç ve birikim takibi. Kurulabilir web uygulaması (PWA): sunucu, üyelik, derleme adımı ve dış kütüphane yok.
+Kişisel bütçe, kart, borç ve birikim takibi. Kurulabilir web uygulaması (PWA): derleme adımı ve dış kütüphane yok. E-posta hesabı isteğe bağlıdır (Firebase ücretsiz plan); açılmazsa kayıtlar yalnızca cihazda durur.
 
 ## Yayınlama
 
@@ -61,7 +61,8 @@ Yeni bir `js` dosyası eklerseniz `sw.js` içindeki `FILES` listesine de yazın.
 ## Güvenlik ve sınırlar
 
 - Veri AES-256-GCM ile şifrelenir; anahtar PIN'den PBKDF2-SHA256 (600.000 tur) ile korunur. Kısa sayısal PIN, cihaz verisi ele geçirilirse denenerek bulunabilir; harf ve rakam karışık uzun bir parola daha güvenlidir.
-- PIN kurtarılamaz. Gizli sekmede açılırsa tarayıcı kayıtları kapanınca siler. Tarayıcı verilerini silmek kayıtları da siler. Düzenli şifreli yedek alın.
+- Hesap: `js/config.js` içine Firebase web yapılandırması yazılır, `firestore.rules` yayınlanır. Boş bırakılırsa hesap özelliği görünmez. Şifre sıfırlanınca kayıtlar kaybolmasın diye hesaptaki kopya şifreyle kilitlenmez; Firebase projesinin sahibi teknik olarak okuyabilir.
+- PIN kurtarılamaz; hesabı olan yeniden giriş yapıp yeni PIN belirler. Gizli sekmede açılırsa tarayıcı kayıtları kapanınca siler. Tarayıcı verilerini silmek kayıtları da siler. Düzenli şifreli yedek alın.
 - Excel, CSV, PDF ve takvim dosyaları şifresizdir.
 - Sunucu olmadığı için uygulama kapalıyken bildirim garanti edilemez. Kesin hatırlatma için Ayarlar > Hatırlatma > Ödemeleri takvime ekle.
 - "Fiyatları güncelle" yalnızca basıldığında open.er-api.com ve api.gold-api.com adreslerine bağlanır; kayıtlarınız gönderilmez.

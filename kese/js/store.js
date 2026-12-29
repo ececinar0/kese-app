@@ -2,8 +2,8 @@
 import { ym, todayISO } from './util.js';
 export const VERSION = 4, ITER = 600000;
 const te = new TextEncoder(), td = new TextDecoder();
-const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
-const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+export const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+export const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 async function kek(pin, salt, iter) {
   const k = await crypto.subtle.importKey('raw', te.encode(pin.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
@@ -56,7 +56,7 @@ export function migrate(s) {
 export const remote = () => typeof window !== 'undefined' && !!window.claude?.use;
 let dbp;
 const idb = () => dbp ||= new Promise((ok, no) => { const q = indexedDB.open('kese', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => { dbp = null; no(q.error); }; });
-const tx = async (mode, fn) => { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction('kv', mode), s = t.objectStore('kv'); let r; fn(s, v => r = v); t.oncomplete = () => ok(r); t.onerror = t.onabort = () => no(t.error || new Error('Kaydedilemedi.')); }); };
+const tx = async (mode, fn) => { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction('kv', mode, mode === 'readwrite' ? { durability: 'strict' } : {}), s = t.objectStore('kv'); let r; fn(s, v => r = v); t.oncomplete = () => ok(r); t.onerror = t.onabort = () => no(t.error || new Error('Kaydedilemedi.')); }); };
 const local = {
   get: k => tx('readonly', (s, ret) => { s.get(k).onsuccess = e => ret(e.target.result); }),
   put: (k, v) => tx('readwrite', s => { s.put(v, k); }),
@@ -77,11 +77,12 @@ const cloud = {
 const lsGet = () => { try { return JSON.parse(localStorage.getItem('kese-lock')) || null; } catch { return null; } }, lsSet = v => { try { localStorage.setItem('kese-lock', JSON.stringify(v)); } catch { } };
 const vGet = () => remote() ? cloud.get('ana') : local.get('vault'), vPut = v => remote() ? cloud.put('ana', v) : local.put('vault', v);
 const prevGet = () => remote() ? cloud.get('onceki') : local.get('prev'), prevPut = v => remote() ? cloud.put('onceki', v) : local.put('prev', v);
+export const kvGet = k => remote() ? Promise.resolve(null) : local.get(k);
 export const kvSet = (k, v) => remote() ? Promise.resolve() : local.put(k, v);
 /** Hazır bekleyen Excel yedeği (yalnız Claude sayfasında) */
 export const pending = { get: async () => remote() ? cloud.get('excel') : null, done: async () => { if (remote()) await cloud.del('excel').catch(() => { }); } };
 
-const pipe = async (b, S) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('gzip'))).arrayBuffer());
+export const pipe = async (b, S) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new S('gzip'))).arrayBuffer());
 const pack = async (k, state) => { const b = te.encode(JSON.stringify(state)), z = typeof CompressionStream !== 'undefined'; return { ...(await enc(k, z ? await pipe(b, CompressionStream) : b)), z }; };
 const unpack = async (k, o) => { const b = await dec(k, o); return JSON.parse(td.decode(o.z ? await pipe(b, DecompressionStream) : b)); };
 

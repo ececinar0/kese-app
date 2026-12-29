@@ -1,7 +1,7 @@
 // Uygulama dosyalarını önbelleğe alır. Kullanıcı verisi IndexedDB'dedir; burada asla silinmez.
 importScripts('js/version.js');
 const C = 'kese-' + self.KESE_VERSION;
-const FILES = ['./', 'manifest.webmanifest', 'css/app.css', 'fonts/hanken-latin.woff2', 'fonts/hanken-latin-ext.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-180.png', ...['version', 'util', 'engine', 'store', 'state', 'ui', 'charts', 'io', 'forms', 'views', 'app'].map(f => `js/${f}.js`)];
+const FILES = ['./', 'manifest.webmanifest', 'css/app.css', 'fonts/hanken-latin.woff2', 'fonts/hanken-latin-ext.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-180.png', ...['version', 'util', 'engine', 'store', 'state', 'config', 'cloud', 'ui', 'charts', 'io', 'forms', 'views', 'app'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('kese-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
