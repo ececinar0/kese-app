@@ -79,3 +79,4 @@ form{display:flex;flex-wrap:wrap;gap:0 12px}form>*{flex:1 0 100%}.fd{margin:0 0 
 form>.acts .btn{flex:1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .18s ease-out}dialog.drawer[open]{animation:side .18s ease-out}@keyframes side{from{transform:translateX(-40px);opacity:.4}}@keyframes up{from{transform:translateY(24px);opacity:.4}}}
+.cn{background:var(--sf);border:1.5px solid var(--act);border-radius:14px;padding:12px 14px;margin:0 0 14px}.cn>div{display:flex;gap:10px;margin-top:10px}.cn .btn{flex:1}

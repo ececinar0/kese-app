@@ -114,6 +114,8 @@ export function cardLedger(S, c, upto, today) {
       row.carry = prev.rest;
       const { r, late } = rateFor(S, c, prev.m, prev.bal);
       row.rate = r;
+      // Ekstreden girilen dönem içi harcama (taksitler dahil) kayıtların yerine geçer
+      if (real?.spend != null) { const known = r2(sum(live, e => e.amount) + u0 + row.instSum); row.spend = r2(real.spend); row.instAdded = 0; row.over = 0; row.detailless = r2(Math.max(0, real.spend - known)); }
       row.interest = accrue({ bal: prev.bal, min: prev.min, pays: prev.flow, cut: prev.cut, due: prev.due, next: cut, r, late, flat: c.dayCount === false });
       row.tax = r2(row.interest * ((+c.kkdf || 0) + (+c.bsmv || 0)) / 100);
       row.estInterest = row.interest; row.estTax = row.tax;
@@ -152,6 +154,12 @@ export function solveRates({ prev, paid, interest, tax, bal, min, prevMin, late,
   return out;
 }
 
+/** Ekstreye yansıyan faiz + vergiden aylık oranı bulur; ödeme günleri ve gecikme dahil. p: önceki ekstrenin satırı */
+export function rateFromStatement(p, next, total, taxPct, flat) {
+  const at = r => accrue({ bal: p.bal, min: p.min, pays: p.flow, cut: p.cut, due: p.due, next, r, late: r + .3, flat }), i = total / (1 + taxPct / 100), a = at(0), b = at(100);
+  if (!(total > 0) || b - a < 1) return null; const r = (i - a) / (b - a) * 100; return r > 0 ? r2(r) : null;
+}
+export const snapMin = (min, bal) => { if (!(min > 0 && bal > 0 && min <= bal)) return null; const p = min / bal * 100; return [20, 30, 40].find(x => Math.abs(x - p) < .3) ?? r2(p); };
 /* ---------- Kişisel alacak / verecek ---------- */
 export function debtInfo(d, today) {
   let pool = sum(d.pays || [], p => p.amount); const paid = pool;
@@ -295,7 +303,10 @@ export class Calc {
 export function applyScenario(S0, sc, today) {
   const S = clone(S0), cur = ym(today); S._loans = loanPVs(S0, today);
   for (const c of S.cards) {
-    const st = sc.cards?.[c.id]; if (!st || st.mode === 'plan') continue;
+    const st = sc.cards?.[c.id]; if (!st) continue;
+    if (st.spend != null) for (let m = cur, k = 0; k < 62; k++, m = addM(m, 1)) if (cutDate(c, m) > today && m > c.base.m) (c.totals ||= {})[m] = { amount: +st.spend, prev: true, inst: false };
+    if (st.rate > 0) Object.assign(c, { rateMode: 'manual', rate: +st.rate, lateRate: r2(+st.rate + .3) });
+    if (st.mode === 'plan') continue;
     const from = st.from && st.from > cur ? st.from : '0000-00';
     if (st.mode !== 'custom') for (const m of Object.keys(c.plan || {})) if (m >= from && dueDate(c, m) >= today) delete c.plan[m];
     if (st.mode === 'min' || st.mode === 'full') c.def = { mode: st.mode };

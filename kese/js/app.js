@@ -1,5 +1,5 @@
 // Açılış, kilit, yönlendirme ve genel eylemler.
-import * as store from './store.js'; import { app, commit, recalc, today } from './state.js'; import * as V from './views.js'; import { A } from './forms.js';
+import * as store from './store.js'; import { app, commit, recalc, today } from './state.js'; import * as V from './views.js'; import { A, scOpen } from './forms.js';
 import { icon, btn, toast, form, sheet, choose, confirmBox, closeAll, h } from './ui.js'; import { bindCharts } from './charts.js'; import * as io from './io.js';
 import * as E from './engine.js'; import { esc, ym, addM, mName, clone, r2, num, dTxt, parseNum, iso } from './util.js';
 const root = document.getElementById('app'), ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
@@ -19,7 +19,10 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => theme
 /* ---- Çizim ---- */
 const ROUTES = { ozet: V.ozet, plan: V.plan, ay: V.ay, kartlar: V.kartlar, kart: V.kart, islemler: V.islemler, kisiler: V.kisiler, kisi: V.kisi, varliklar: V.varliklar, simulasyon: V.simulasyon, senaryo: V.senaryo, raporlar: V.raporlar, butce: V.butce, ayarlar: V.ayarlar };
 const PARENT = { ay: 'plan', kart: 'kartlar', kisi: 'kisiler', senaryo: 'simulasyon' }; let route = ['ozet'], lastR = '';
-app.go = to => { route = to.split('/'); document.querySelector('.toast')?.remove(); if (route[0] === 'ay') app.ui.aySet = false;
+app.go = to => { const nx = to.split('/');
+  if (route[0] === 'senaryo' && app.ui.sc?.dirty && nx[0] !== 'senaryo') { closeAll(); return A.scLeave(to); }
+  if (nx[0] === 'senaryo') { if (app.ui.sc?.id !== nx[1]) scOpen(nx[1]); } else app.ui.sc = null;
+  route = nx; document.querySelector('.toast')?.remove(); if (route[0] === 'ay') app.ui.aySet = false;
   // Kart, ödenmeyi bekleyen ekstresinin ayında açılır
   if (route[0] === 'kart') { const L = app.k.cards[route[1]], r = L && (L.last.missed > .5 ? L.last : L.rows.find(x => !x.past)); if (r) app.ui.month = r.due.slice(0, 7); } closeAll(); app.render(); };
 app.render = () => {
@@ -41,7 +44,7 @@ const PINF = [{ k: 'pin', l: 'PIN', t: 'pass', num: 1, req: 1, ph: '4 rakam yete
 const okPin = (v, n = 4) => { if (v.pin.length < n) throw new Error(n === 4 ? 'PIN en az 4 rakam olmalı.' : `En az ${n} karakter gir.`); if (v.pin !== v.pin2) throw new Error('İki giriş aynı değil.'); };
 const numPin = p => ls.set('kese-num', /^\d+$/.test(p) ? '1' : '');
 async function start(S) {
-  app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); if (!app.k.month(app.ui.month).ev.length && app.k.month(addM(app.ui.month, 1)).ev.length) app.ui.month = addM(app.ui.month, 1); theme(S.settings.theme, S.settings.accent); lastR = ''; route = ['ozet']; app.render();
+  app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); if (!app.k.month(app.ui.month).ev.length && !S.cards.some(c => app.k.cards[c.id].last.missed > .5) && app.k.month(addM(app.ui.month, 1)).ev.length) app.ui.month = addM(app.ui.month, 1); theme(S.settings.theme, S.settings.accent); lastR = ''; route = ['ozet']; app.ui.sc = null; app.render();
   if (auto) await store.save(app.S).catch(app.onSaveError); io.syncReminders(app.k, app.S).catch(console.error);
 }
 /** "Günü gelince gerçekleşti say" işaretli kayıtlar */
