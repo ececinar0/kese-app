@@ -163,8 +163,13 @@ document.addEventListener('visibilitychange', () => { document.body.classList.to
 bindCharts(document);
 
 /* ---- Servis çalışanı ---- */
-function offer(r) { const go = () => { const w = r.waiting; if (w) store.flush().then(() => w.postMessage('skip')); }; const ask = () => { if (r.waiting && navigator.serviceWorker.controller) toast('Yeni sürüm hazır. ', 'Güncelle', go); }; if (r.waiting) ask(); else r.installing?.addEventListener('statechange', ask); }
-if (!store.remote() && 'serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { if (!r) return; offer(r); r.addEventListener('updatefound', () => offer(r)); }).catch(console.error); }
+/** Yeni sürüm kendiliğinden açılır; form, taslak veya yazı yazılıyorsa bitmesi beklenir. */
+let upT = 0; const inUse = () => !!document.querySelector('dialog[open]') || !!app.ui?.sc?.dirty || !!busy || (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !!document.activeElement.value);
+function offer(r) {
+  const go = () => { clearTimeout(upT); const w = r.waiting; if (!w || !navigator.serviceWorker.controller) return; if (inUse()) { upT = setTimeout(go, 3000); return; } store.flush().then(() => w.postMessage('skip')); };
+  if (r.waiting) go(); else r.installing?.addEventListener('statechange', go);
+}
+if (!store.remote() && 'serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; }); navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { if (!r) return; offer(r); r.addEventListener('updatefound', () => offer(r)); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); }); }).catch(console.error); }
 
 theme();
 async function boot() {
