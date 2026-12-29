@@ -104,3 +104,7 @@ test('Kalan para sonraki aya eklenmez; erken yapılan kart ödemesi son ödeme a
   const k = new E.Calc(s, T), d = k.cards.k.rows[0].due.slice(0, 7), f = k.forecast(6);
   for (const x of f) assert.equal(x.close, x.m === d ? 20200 : 53200); assert.equal(k.cash, 17000);
 });
+test('Yasal sınırı çok aşan kart oranı hesaba girmez', () => {
+  const tiers = [{ from: '2026-12', t1: 40000, t2: 200000, r: [3.08, 3.58, 4.08], late: [3.38, 3.88, 4.38] }], f = rate => E.rateFor({ settings: { tiers } }, { rateMode: 'manual', rate, lateRate: rate + .3 }, '2027-01', 53000);
+  assert.equal(f(4.25).r, 4.25); assert.deepEqual(f(7.5), { r: 3.58, late: 3.88, bad: 7.5 });
+});

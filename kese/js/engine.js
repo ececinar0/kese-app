@@ -48,12 +48,14 @@ export function loanInfo(f, today) {
 /* ---------- Kredi kartı ---------- */
 export const minRateForLimit = l => l > 200000 ? 40 : l > 100000 ? 30 : 20;
 export function rateFor(S, card, m, bal) {
-  if (card.rateMode !== 'tcmb') return { r: +card.rate || 0, late: +card.lateRate || +card.rate || 0 };
   const T = [...(S.settings.tiers || [])].sort((a, b) => a.from < b.from ? -1 : 1);
   const t = T.filter(x => x.from <= m).at(-1) || T[0];
-  if (!t) return { r: 0, late: 0 };
+  const own = card.rateMode !== 'tcmb', w = { r: +card.rate || 0, late: +card.lateRate || +card.rate || 0 };
+  if (!t) return own ? w : { r: 0, late: 0 };
+  // Yasal üst oranı 1 puandan fazla aşan kart oranı hatalı girilmiştir; yerine yasal oran kullanılır
+  if (own && w.r <= Math.max(...t.r) + 1) return w;
   const i = bal < t.t1 ? 0 : bal <= t.t2 ? 1 : 2;
-  return { r: +t.r[i], late: +t.late[i] };
+  return { r: +t.r[i], late: +t.late[i], ...(own && { bad: w.r }) };
 }
 export const cutDate = (c, m) => c.real?.[m]?.cut || dateIn(m, c.cutDay);
 export const dueDate = (c, m) => c.real?.[m]?.due || dateIn(+c.dueDay > +c.cutDay ? m : addM(m, 1), c.dueDay);
