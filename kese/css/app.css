@@ -95,3 +95,4 @@ form>.acts .btn{flex:1}
 .pg{align-items:start}.pt .pg:has(.pi){align-items:center}td small{display:block;font-size:12px;color:var(--mut)}
 .pm summary>div>small{margin-top:6px}
 .dt summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;list-style:none;color:var(--act);font-weight:600;cursor:pointer}.dt summary::-webkit-details-marker{display:none}.dt summary svg{width:20px;height:20px}.dt[open] summary svg{transform:rotate(180deg)}
+.pm[open] .dt:not([open]) summary svg,.dt:not([open]) summary svg{transform:none!important}.pc>.btn{margin-top:12px}
