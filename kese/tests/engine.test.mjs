@@ -45,15 +45,15 @@ test('taksit dağıtımı kuruş kaybetmez', () => {
 test('nakit akışı: kart harcaması değil kart ödemesi düşer; transfer nötr', () => {
   const S = st({ accounts: [acc, { ...acc, id: 'b', opening: 0 }], cards: [card({ accId: 'a' })], spends: [{ id: 1, cardId: 'k', date: '2027-01-08', amount: 700, mode: 'add' }], moves: [{ id: 'm', type: 'transfer', date: '2027-01-05', from: 'a', to: 'b', amount: 900 }] });
   const k = new E.Calc(S, T), j = k.month('2027-01'), f = k.month('2027-02');
-  assert.equal(k.cash, 50000); assert.equal(k.accs.a, 49100); assert.equal(j.outPlan, 10000); assert.equal(j.close, 40000); assert.equal(f.outPlan, 700); assert.equal(f.close, 39300);
+  assert.equal(k.cash, 50000); assert.equal(k.accs.a, 49100); assert.equal(j.outPlan, 10000); assert.equal(j.close, -10000); assert.equal(f.outPlan, 700); assert.equal(f.close, -700);
 });
 test('planlanan/gerçekleşen ve tutar değişikliği geçmişi bozmaz', () => {
   const S = st({ accounts: [acc], flows: [{ id: 'f', kind: 'income', name: 'Maaş', amount: 1000, method: 'account', accId: 'a', sch: { type: 'monthly', start: '2027-01-05', every: 1 }, steps: [{ from: '2027-03-01', amount: 1500 }], occ: { '2027-01-05': { done: { date: '2027-01-06', amount: 1100, planned: 1000, acc: 'a' } } } }] });
-  const k = new E.Calc(S, T); assert.equal(k.month('2027-01').income.orig, 1000); assert.equal(k.month('2027-01').income.done, 1100); assert.equal(k.cash, 51100); assert.equal(k.month('2027-03').close, 51100 + 1000 + 1500);
+  const k = new E.Calc(S, T); assert.equal(k.month('2027-01').income.orig, 1000); assert.equal(k.month('2027-01').income.done, 1100); assert.equal(k.cash, 51100); assert.equal(k.month('2027-03').close, 1500);
 });
 test('geciken ödeme cari aya taşınır', () => {
   const S = st({ trackFrom: '2026-12-01', accounts: [acc], flows: [{ id: 'f', kind: 'expense', name: 'x', amount: 100, method: 'account', sch: { type: 'once', start: '2026-12-20' }, occ: {} }] });
-  assert.equal(new E.Calc(S, T).month('2027-01').close, 49900);
+  assert.equal(new E.Calc(S, T).month('2027-01').close, -100);
 });
 test('kişi borcu: özel plan, kısmi ödeme, gecikme, faiz paylaşımı', () => {
   const d = { plan: [['a', '2027-01-01', 3000], ['b', '2027-02-01', 4000], ['c', '2027-03-01', 5000]].map(([id, date, amount]) => ({ id, date, amount })), pays: [{ amount: 1000 }] };
@@ -98,4 +98,9 @@ test('Diğer = güncellenirken yazılan toplam; dahil edip çıkarmak onu deği�
 test('Ödeme tablosu: kalan = borç − ödeme, kart ve gider toplamları', () => {
   const s = st({ cards: [card({ base: { m: '2027-01', date: '2027-01-06', stmt: 10000, cur: 10000 }, plan: { '2027-01': 4000 } })] }), k = new E.Calc(s, T), m = k.cards.k.rows[0].due.slice(0, 7), p = k.planOf(m);
   assert.deepEqual([p.card.debt, p.card.pay, p.card.left], [10000, 4000, 6000]); assert.equal(p.all.debt, U.r2(p.card.debt + p.expense.debt));
+});
+test('Kalan para sonraki aya eklenmez; erken yapılan kart ödemesi son ödeme ayında düşer', () => {
+  const s = st({ accounts: [acc], flows: [{ id: 'g', kind: 'income', name: 'Maaş', amount: 53200, method: 'account', accId: 'a', sch: { type: 'monthly', start: '2027-01-05', every: 1 }, steps: [], occ: {} }], cards: [card({ base: { m: '2027-01', date: '2027-01-06', stmt: 33000, cur: 33000 }, dueDay: 2, pays: [{ id: 'p', m: '2027-01', date: '2027-01-08', amount: 33000, acc: 'a' }] })] });
+  const k = new E.Calc(s, T), d = k.cards.k.rows[0].due.slice(0, 7), f = k.forecast(6);
+  for (const x of f) assert.equal(x.close, x.m === d ? 20200 : 53200); assert.equal(k.cash, 17000);
 });

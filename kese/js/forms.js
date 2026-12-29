@@ -252,7 +252,12 @@ A.catEdit = id => { const c = S().cats.find(c => c.id === id); if (c?.type === '
 A.limit = id => { const c = S().cats.find(c => c.id === id); form({ title: `${c.name} limiti`, value: { limit: c.limit || null }, fields: [{ k: 'limit', l: 'Aylık harcama limiti', t: 'money', min: 0 }], save: async v => { await commit(s => { s.cats.find(x => x.id === id).limit = v.limit || 0; }); done(); } }); };
 
 /* ---- Hızlı ekle ---- */
-A.quick = async () => { const r = await choose('Ekle', [['spend', 'Harcama'], ['income', 'Gelir'], ['expense', 'Düzenli gider'], ['inst', 'Taksitli alışveriş'], ['loan', 'Kredi']]); ({ spend: () => A.spend(), expense: () => A.flowEdit(null, 'expense'), income: () => A.flowEdit(null, 'income'), inst: () => A.inst(), transfer: () => A.transfer(), loan: () => A.loanEdit() })[r]?.(); };
+/** Aya elle nakit girişi (tek seferlik gelir) */
+A.cashIn = (m = app.k.cur, id) => { const f = by('flows', id), t = today(), o = f && Object.values(f.occ || {})[0]?.done;
+  form({ title: f ? 'Nakit girişi' : `${mName(m)} nakit girişi`, value: { amount: f ? o?.amount ?? f.amount : null, name: f?.name || '', date: f ? f.sch.start : m === ym(t) ? t : m + '-01' }, fields: [{ k: 'amount', l: 'Tutar', t: 'money', req: 1, min: .01 }, { k: 'name', l: 'Açıklama', ph: 'Nakit', half: 1 }, { k: 'date', l: 'Tarih', t: 'date', req: 1, half: 1 }],
+    save: async v => { const acc = f?.accId || firstAcc(); await commit(put('flows', { id: id || uid(), kind: 'income', cash: true, name: v.name.trim() || 'Nakit', cat: f?.cat || catOpt('income').at(-1)?.[0], amount: v.amount, sch: { type: 'once', start: v.date }, method: 'account', accId: acc, cardId: null, auto: false, note: '', steps: [], occ: v.date <= t ? { [v.date]: { done: { date: v.date, amount: v.amount, planned: v.amount, acc } } } : {} })); done(f ? undefined : 'Nakit eklendi'); },
+    del: f && (() => removeIt('flows', id, 'Nakit girişi silinsin mi?')) }); };
+A.quick = async () => { const r = await choose('Ekle', [['spend', 'Harcama'], ['income', 'Gelir'], ['cash', 'Nakit girişi'], ['expense', 'Düzenli gider'], ['inst', 'Taksitli alışveriş'], ['loan', 'Kredi']]); ({ spend: () => A.spend(), cash: () => A.cashIn(), expense: () => A.flowEdit(null, 'expense'), income: () => A.flowEdit(null, 'income'), inst: () => A.inst(), transfer: () => A.transfer(), loan: () => A.loanEdit() })[r]?.(); };
 
 /* ---- Simülasyon: değişiklikler taslakta durur, Kaydet / Farklı kaydet ile saklanır ---- */
 const scPut = d => commit(put('scenarios', clone(d))), scEdit = fn => { fn(app.ui.sc.d); app.ui.sc.dirty = true; app.render(); };

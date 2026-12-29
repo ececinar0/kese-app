@@ -205,7 +205,7 @@ export class Calc {
   }
   build() {
     const { S, today, cur, upto } = this, ev = [], track = S.trackFrom || cur + '-01';
-    const add = (e, done) => { e.status = done ? 'done' : e.date < today ? 'late' : 'pending'; e.bm = !done && ym(e.date) < cur ? cur : ym(e.date); if (e.bm <= upto) ev.push(e); };
+    const add = (e, done) => { e.status = done ? 'done' : e.date < today ? 'late' : 'pending'; e.bm = !done && ym(e.date) < cur ? cur : ym(done && e.due || e.date); if (e.bm <= upto) ev.push(e); };
     for (const f of S.flows) {
       if (f.method === 'card') continue;
       const total = schCount(f);
@@ -216,7 +216,7 @@ export class Calc {
     }
     for (const c of S.cards) for (const r of this.cards[c.id].rows) {
       const name = `${c.bank} ${c.name}`.trim() + ' ödemesi', base = { src: 'card', id: c.id, key: r.m, kind: 'card', dir: -1, name, cat: null };
-      r.pays.forEach((p, i) => add({ ...base, pid: p.id, date: p.date, planned: c.planned?.[r.m] == null ? p.amount : i ? 0 : c.planned[r.m], actual: p.amount, acc: p.acc }, true));
+      r.pays.forEach((p, i) => add({ ...base, pid: p.id, date: p.date, due: r.due, planned: c.planned?.[r.m] == null ? p.amount : i ? 0 : c.planned[r.m], actual: p.amount, acc: p.acc }, true));
       if (r.pend > 0) add({ ...base, date: r.due, planned: r.pend, actual: null, acc: c.accId, est: !r.real && !r.isBase }, false);
       // Vadesi geçmiş ve yapılmamış kart ödemesi nakit tahminine girmez; borç faiziyle sonraki ekstreye devreder.
     }
@@ -241,13 +241,8 @@ export class Calc {
     const ev = this.events.filter(e => e.bm === m), g = ks => { const l = ev.filter(e => ks.includes(e.kind)); return { plan: sum(l, e => e.actual ?? e.planned), done: sum(l.filter(e => e.status === 'done'), e => e.actual), orig: sum(l, e => e.planned) }; };
     const income = g(['income']), expense = g(['expense']), loan = g(['loan']), card = g(['card']), recv = g(['recv']), pay = g(['pay']);
     const other = sum(ev.filter(e => ['asset', 'adjust', 'principal'].includes(e.kind) && this.affects(e)), e => e.dir * e.actual);
-    const net = l => sum(l, e => e.dir * (e.actual ?? e.planned));
-    const doneNet = net(ev.filter(e => e.status === 'done' && this.affects(e))), pendNet = net(ev.filter(e => e.status !== 'done'));
-    let open;
-    if (m <= this.cur) open = sum(this.S.accounts, a => this.balance(a, m + '-01'));
-    else open = this.month(addM(m, -1)).close;
     const outPlan = r2(expense.plan + loan.plan + card.plan + pay.plan), inPlan = r2(income.plan + recv.plan);
-    return { m, ev, income, expense, loan, card, recv, pay, other, open, inPlan, outPlan, inDone: r2(income.done + recv.done), outDone: r2(expense.done + loan.done + card.done + pay.done), close: r2(open + doneNet + pendNet), now: r2(open + doneNet) };
+    return { m, ev, income, expense, loan, card, recv, pay, other, inPlan, outPlan, inDone: r2(income.done + recv.done), outDone: r2(expense.done + loan.done + card.done + pay.done), close: r2(inPlan - outPlan) }; // her ay kendi geliriyle; önceki aydan para eklenmez
   }
   /** Ayın ödeme tablosu: kartlar son ödeme ayına göre, giderler tarihine göre. Ödeme = yapılan, yapılmadıysa planlanan; kalan = borç − ödeme. */
   planOf(m) {
@@ -290,7 +285,7 @@ export class Calc {
     return { recv, pay, cardDebt, future, loans, assets, savings, debt, cash: this.cash, net: r2(this.cash + assets + recv - debt) };
   }
   alerts() {
-    const { S, today } = this, out = [], days = S.settings.remindDays ?? 3, M = this.month(this.cur);
+    const { S, today } = this, out = [], days = S.settings.remindDays ?? 3;
     for (const c of S.cards) { const L = this.cards[c.id], r = L.last, nm = `${c.bank} ${c.name}`.trim();
       if (r.missed > 0.5 && r.minShort > 0.5) out.push({ lv: 'bad', t: `${nm}: asgari ödeme gecikti`, amt: r.minShort, go: `kart/${c.id}`, a: ['payCard', c.id, r.m] });
       else if (r.missed > 0.5 && r.actual === 0) out.push({ lv: 'warn', t: `${nm}: planlanan ödeme kaydedilmedi`, amt: r.missed, go: `kart/${c.id}`, a: ['payCard', c.id, r.m] });
@@ -300,10 +295,7 @@ export class Calc {
     for (const e of this.events) if (e.status !== 'done' && e.dir < 0) { const n = diffDays(today, e.date); if (n < 0) out.push({ lv: 'bad', t: `${e.name} gecikti`, amt: e.planned, date: e.date, e }); else if (n <= days) out.push({ lv: 'info', t: `${e.name}: ${n ? n + ' gün kaldı' : 'bugün'}`, amt: e.planned, date: e.date, e }); }
     for (const e of this.events) if (e.status === 'late' && e.dir > 0) out.push({ lv: 'warn', t: `${e.name} henüz gelmedi`, amt: e.planned, date: e.date, e });
     for (const b of this.budgets(this.cur)) if (b.pct >= 100) out.push({ lv: 'bad', t: `${b.c.name} bütçesi aşıldı`, amt: r2(b.used - b.limit), go: 'butce' }); else if (b.pct >= 85) out.push({ lv: 'warn', t: `${b.c.name} bütçesinin ${Math.round(b.pct)}%'i doldu`, amt: b.used, go: 'butce' });
-    // ay içinde gün gün bakiye
-    let bal = this.cash, low = null; for (const e of this.events.filter(e => e.status !== 'done' && e.bm === this.cur)) { bal = r2(bal + e.dir * e.planned); if (bal < 0 && !low) low = e; }
-    if (low && S.accounts.length) out.push({ lv: 'bad', t: `Bakiye yetersiz kalabilir (${low.name})`, amt: M.close, date: low.date < today ? today : low.date, go: 'plan' });
-    else if (S.accounts.length) { const neg = this.forecast(6).find(x => x.close < 0); if (neg) out.push({ lv: 'warn', t: `${neg.m} ayında bakiye eksiye düşüyor`, m: neg.m, amt: neg.close, go: `ay/${neg.m}` }); }
+    { const neg = this.forecast(6).find(x => x.close < 0); if (neg) out.push({ lv: 'warn', t: `${neg.m} ayında gelir ödemelere yetmiyor`, m: neg.m, amt: neg.close, go: `ay/${neg.m}` }); }
     return out;
   }
 }
@@ -359,7 +351,7 @@ export function simulate(S, today, horizon = 24) {
     + sum(S.debts.filter(d => d.dir === 'pay'), d => sum(debtInfo(d, today).rows.filter(r => r.rem > 0 && ym(r.date) > m && ym(r.date) > cur), r => r.rem));
   const debt = months.map(m => r2(debtLeft(m)));
   let ei = -1; for (let i = debt.length - 1; i >= 0 && debt[i] <= 1; i--) ei = i;
-  return { months, close: F.map(x => x.close), F, debt, interest: r2(cardInt + loanInt), cardInt, loanInt: r2(loanInt), paid: sum(F, x => x.card.plan + x.loan.plan + x.pay.plan) + sum(S.flows.filter(f => f.simClose), f => f.amount), end: ei < 0 ? null : months[ei], endDebt: debt.at(-1), min: Math.min(...F.map(x => x.close)), last: F.at(-1).close };
+  return { months, close: F.map(x => x.close), F, debt, interest: r2(cardInt + loanInt), cardInt, loanInt: r2(loanInt), paid: sum(F, x => x.card.plan + x.loan.plan + x.pay.plan) + sum(S.flows.filter(f => f.simClose), f => f.amount), end: ei < 0 ? null : months[ei], endDebt: debt.at(-1), min: Math.min(...F.map(x => x.close)), last: r2(sum(F, x => x.close)) };
 }
 export const loanPVs = (S, today) => Object.fromEntries(S.flows.filter(f => f.loan).map(f => { const i = loanInfo(f, today); return [f.id, { pv: i.payoff, rate: i.rate }]; }));
 
