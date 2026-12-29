@@ -25,6 +25,10 @@ app.go = to => { const nx = to.split('/');
   route = nx; document.querySelector('.toast')?.remove(); if (route[0] === 'ay') app.ui.aySet = false;
   // Kart, ödenmeyi bekleyen ekstresinin ayında açılır
   if (route[0] === 'kart') { const L = app.k.cards[route[1]], r = L && (L.last.missed > .5 ? L.last : L.rows.find(x => !x.past)); if (r) app.ui.month = r.due.slice(0, 7); } closeAll(); app.render(); };
+/** Sayfa yenilenince aynı ekrana dönülür (yalnızca açık sekmede hatırlanır). */
+const keepRoute = () => { try { sessionStorage.setItem('kese-yer', JSON.stringify({ r: route[0] === 'senaryo' ? ['simulasyon'] : route, m: app.ui.month, t: app.ui.tabs, d: today() })); } catch { } };
+const lastPlace = () => { try { const p = JSON.parse(sessionStorage.getItem('kese-yer')); return p && p.d === today() && ROUTES[p.r?.[0]] && /^\d{4}-\d\d$/.test(p.m) ? p : null; } catch { return null; } };
+const forget = () => { try { sessionStorage.removeItem('kese-yer'); } catch { } };
 app.render = () => {
   if (locked) return; const [r, id] = route, key = r + '/' + (id || ''), same = key === lastR, y = same ? scrollY : 0;
   const sx = same ? [...document.querySelectorAll('.tw,.strip')].map(x => x.scrollLeft) : [], ae = document.activeElement, fx = same && ae?.dataset?.a ? [ae.dataset.a, ae.dataset.x] : null;
@@ -33,7 +37,7 @@ app.render = () => {
   root.innerHTML = `<main id="main">${html}</main>`; scrollTo(0, y);
   document.querySelectorAll('.tw,.strip').forEach((x, i) => { if (sx[i]) x.scrollLeft = sx[i]; }); if (fx) [...root.querySelectorAll(`[data-a="${fx[0]}"]`)].find(b => b.dataset.x === fx[1])?.focus({ preventScroll: true });
   if (!same) { const p = root.querySelector('.strip [aria-pressed=true]'); if (p) p.parentElement.scrollLeft = p.offsetLeft - 60; }
-  const v = root.querySelector('[data-ver]'); if (v) v.textContent = self.KESE_VERSION; lastR = key;
+  app.route = route; keepRoute(); const v = root.querySelector('[data-ver]'); if (v) v.textContent = self.KESE_VERSION; lastR = key;
 };
 A.menu = () => { const d = sheet('Kese', V.menu(PARENT[route[0]] || route[0])); d.classList.add('drawer'); d.addEventListener('click', e => { if (e.target === d) d.close(); }); };
 app.onSaveError = async e => { if (locked) return; if (e.clash) { await confirmBox('Kayıtlar başka bir cihazda değişti', 'Son yaptığın değişiklik kaydedilmedi. Güncel kayıtları açmak için PIN\'ini tekrar gir.', 'Tamam', 'pri'); boot(); } else toast('Kaydedilemedi: ' + (e.name === 'QuotaExceededError' ? 'cihazda yer kalmadı.' : e.message)); };
@@ -44,7 +48,7 @@ const PINF = [{ k: 'pin', l: 'PIN', t: 'pass', num: 1, req: 1, ph: '4 rakam yete
 const okPin = (v, n = 4) => { if (v.pin.length < n) throw new Error(n === 4 ? 'PIN en az 4 rakam olmalı.' : `En az ${n} karakter gir.`); if (v.pin !== v.pin2) throw new Error('İki giriş aynı değil.'); };
 const numPin = p => ls.set('kese-num', /^\d+$/.test(p) ? '1' : '');
 async function start(S) {
-  app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); if (!app.k.month(app.ui.month).ev.length && !S.cards.some(c => app.k.cards[c.id].last.missed > .5) && app.k.month(addM(app.ui.month, 1)).ev.length) app.ui.month = addM(app.ui.month, 1); theme(S.settings.theme, S.settings.accent); lastR = ''; route = ['ozet']; app.ui.sc = null; app.render();
+  app.S = S; locked = false; day = today(); app.ui.month = ym(day); const auto = realize(S); recalc(); if (!app.k.month(app.ui.month).ev.length && !S.cards.some(c => app.k.cards[c.id].last.missed > .5) && app.k.month(addM(app.ui.month, 1)).ev.length) app.ui.month = addM(app.ui.month, 1); theme(S.settings.theme, S.settings.accent); lastR = ''; route = ['ozet']; app.ui.sc = null; const p = lastPlace(); if (p) { route = p.r; app.ui.month = p.m; Object.assign(app.ui.tabs, p.t); app.ui.aySet = route[0] === 'ay'; } app.render();
   if (auto) await store.save(app.S).catch(app.onSaveError); cloud.sync(); io.syncReminders(app.k, app.S).catch(console.error);
 }
 /** "Günü gelince gerçekleşti say" işaretli kayıtlar */
@@ -91,7 +95,7 @@ A.login = (isNew = false) => form({ title: isNew ? 'Yeni hesap' : 'Giriş yap', 
 /** Hesaptan gelen kayıtları telefondakinin yerine koyar; yeniden gönderilmez. */
 const swap = async st => { const S = store.migrate(st); realize(S); await store.save(S); app.S = S; dropUndo(); recalc(); theme(S.settings.theme, S.settings.accent); if (!document.querySelector('dialog[open]')) app.render(); };
 A.syncNow = async () => { await cloud.sync(); toast(syncTxt()); };
-A.signOut = async () => { await cloud.sync(); if (cloud.user()?.dirty) return toast('Son değişiklikler hesabına gönderilemedi. İnternet varken tekrar dene.'); if (!await confirmBox('Çıkış yapılsın mı?', 'Bu telefondaki kayıtlar silinir. Hesabında durur, giriş yapınca geri gelir.', 'Çıkış yap')) return; await cloud.signOut(); await store.wipe(); closeAll(); boot(); };
+A.signOut = async () => { await cloud.sync(); if (cloud.user()?.dirty) return toast('Son değişiklikler hesabına gönderilemedi. İnternet varken tekrar dene.'); if (!await confirmBox('Çıkış yapılsın mı?', 'Bu telefondaki kayıtlar silinir. Hesabında durur, giriş yapınca geri gelir.', 'Çıkış yap')) return; await cloud.signOut(); await store.wipe(); forget(); closeAll(); boot(); };
 A.delAccount = async () => { if (!await confirmBox('Hesap silinsin mi?', 'Hesabın ve hesabındaki kayıtlar kalıcı olarak silinir. Bu telefondaki kayıtlar kalır.', 'Hesabı sil')) return; await cloud.remove(); app.render(); toast('Hesap silindi'); };
 let sy = { s: 'ok' }; const syncTxt = () => ({ ok: 'Kayıtların hesabında güncel', off: 'İnternet gelince gönderilecek', auth: 'Yeniden giriş yapman gerekiyor', ask: 'Hangi kayıtların kalacağını seçmedin', err: 'Eşitlenemedi: ' + (sy.m || '') })[sy.s]; app.syncTxt = syncTxt;
 cloud.attach({ state: () => locked ? null : app.S, status: (s, m) => { const was = sy.s; sy = { s, m }; if (locked) return; if ((s === 'auth' || s === 'err') && was !== s) toast(syncTxt(), s === 'auth' ? 'Giriş yap' : '', () => A.login()); const el = document.querySelector('[data-sync]'); if (el) el.textContent = syncTxt(); },
@@ -115,7 +119,7 @@ A.tier = i => { const t = app.S.settings.tiers, x = t[i], z = x || t.at(-1); for
 A.pin = () => form({ title: 'PIN değiştir', fields: [{ k: 'old', l: 'Mevcut PIN', t: 'pass', num: ls.get('kese-num') === '1', ac: 'current-password', req: 1 }, ...PINF.map(f => f.k === 'pin' ? { ...f, l: 'Yeni PIN' } : f)], save: async v => { okPin(v); await store.changePin(v.old, v.pin); numPin(v.pin); toast('PIN değişti'); } });
 A.backup = () => form({ title: 'Kayıtları dosyaya kaydet', fields: [{ k: 'pin', l: 'Dosya parolası', t: 'pass', req: 1, ph: 'En az 8 karakter' }, { ...PINF[1], l: 'Parola tekrar', num: 0 }], saveLabel: 'Dosyayı kaydet', save: async v => { okPin(v, 8); const o = await store.seal(app.S, v.pin); busy = true; const ok = await io.saveFile(`kese-kayitlar-${today()}.json`, JSON.stringify(o), 'application/json'); busy = false; if (!ok) return false; await commit(s => { s.settings.lastBackup = today(); }); toast('Dosya kaydedildi'); } });
 A.restore = async () => { const o = await readBackup(); if (o) form({ title: 'Kayıt dosyası aç', fields: [{ t: 'info', html: `<p>${o.at ? dTxt(iso(new Date(o.at))) + ' tarihli dosya.' : ''} Şu anki kayıtların yerine geçer.</p>` }, { k: 'pw', l: 'Dosya parolası', t: 'pass', ac: 'off', req: 1 }], saveLabel: 'Aç', save: async v => { const S = await store.open(o, v.pw); if (!await confirmBox('Mevcut kayıtlar değiştirilsin mi?', 'Şu anki kayıtlar silinir, yedektekiler gelir.', 'Değiştir')) return false; await commit(() => { app.S = S; }); theme(S.settings.theme, S.settings.accent); toast('Kayıtlar açıldı'); } }); };
-A.wipe = async () => { if (!await confirmBox('Tüm veriler silinsin mi?', 'Tüm kayıtların kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil')) return; await store.flush(); await cloud.signOut(); await store.wipe(); try { localStorage.clear(); } catch { } closeAll(); boot(); };
+A.wipe = async () => { if (!await confirmBox('Tüm veriler silinsin mi?', 'Tüm kayıtların kalıcı olarak silinir. Geri alınamaz.', 'Kalıcı olarak sil')) return; await store.flush(); await cloud.signOut(); await store.wipe(); try { localStorage.clear(); } catch { } forget(); closeAll(); boot(); };
 A.notify = async () => { if (app.S.settings.notify && Notification.permission === 'granted') await commit(s => { s.settings.notify = false; }); else { const p = await Notification.requestPermission(); if (p !== 'granted') { toast('Bildirim izni verilmedi.'); return app.render(); } await commit(s => { s.settings.notify = true; }); toast('Bildirimler açık'); } await io.syncReminders(app.k, app.S); };
 A.ics = async () => { const r = await choose('Takvimde ne görünsün?', [[false, 'Yalnız "Ödeme günü"', 'Ad ve tutar yazılmaz.'], [true, 'Ödeme adı ve tutarı', '']]); if (r === null) return; busy = true; const ok = await io.saveFile('kese-odemeler.ics', io.ics(app.k, app.S.settings.remindDays, r), 'text/calendar'); busy = false; if (ok) toast('Dosyayı açıp takvimine ekle'); };
 A.prices = async () => { if (!navigator.onLine) return toast('İnternet yok. Fiyatlar son hâliyle kaldı.'); const need = [...new Set(app.S.assets.map(a => a.sym).filter(Boolean))]; toast('Fiyatlar alınıyor'); let p; try { p = await io.fetchPrices(need); } catch { return toast('Fiyat kaynağına ulaşılamadı. Fiyatı elle yaz.'); } let n = 0; await commit(s => { for (const a of s.assets) if (p[a.sym] > 0) { a.price = Math.round(p[a.sym] * (a.mult || 1) * 1e4) / 1e4; a.date = today(); n++; } }); toast(`${n} varlığın fiyatı güncellendi`); };
@@ -133,7 +137,6 @@ A.export = async kind => {
 };
 
 /** Kartın aylık toplam harcaması: önceden yazılmış harcamalar varsa içinde mi diye sorar */
-async function setTotal(id, m, txt) { const n = parseNum(txt); if (!txt.trim()) return A.setTotal(id, m, null); if (!(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); } return A.setTotal(id, m, n); }
 /* ---- Olaylar ---- */
 document.addEventListener('toggle', e => { const f = e.target.dataset?.fold; if (f) app.ui.tabs['f' + f] = e.target.open; const pm = e.target.dataset?.pm; if (pm && e.target.isConnected) app.ui.planO[pm] = e.target.open; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.big input, [data-pp]')) { e.preventDefault(); setTimeout(() => e.target.blur(), 60); } });
@@ -143,7 +146,6 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset;
   if (d.plan) { const n = parseNum(t.value); if (t.value.trim() && !(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); } commit(s => { const p = s.cards.find(c => c.id === d.plan).plan; t.value.trim() ? p[d.m] = r2(n) : delete p[d.m]; }); }
   if (d.pp) { const [src, id, key] = JSON.parse(d.pp), n = parseNum(t.value), blank = !t.value.trim(); if (!blank && !(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); }
     commit(s => { if (src === 'card') { const p = s.cards.find(c => c.id === id).plan; blank ? delete p[key] : p[key] = r2(n); } else if (blank) return; else if (src === 'flow') { const f = s.flows.find(f => f.id === id); ((f.occ ||= {})[key] ||= {}).amount = r2(n); } else { const x = s.debts.find(d => d.id === id), row = x.plan.find(p => p.id === key), rem = E.debtInfo(x, today()).rows.find(p => p.id === key).rem; row.amount = r2(row.amount - rem + n); } }); }
-  if (d.total) setTotal(d.total, d.m, t.value);
   if ('hide' in d) commit(s => { s.settings.hide = t.checked; });
   if ('hz' in d) commit(s => { s.settings.horizon = +t.value; });
   if (d.set) commit(s => { s.settings[d.set] = +t.value; });
