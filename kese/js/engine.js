@@ -138,7 +138,7 @@ export function cardLedger(S, c, upto, today) {
   // bugünkü durum
   const li = Math.max(0, rows.findLastIndex(r => r.cut <= today)), L = rows[li], N = rows[li + 1];
   const upTo = N ? (N.total ? N.spend : r2(N.unbilled0 + sum(N.entries.filter(e => e.date <= today && e.date >= b.date), e => e.amount))) : 0;
-  const future = sum(insts.filter(i => i.m > L.m), i => i.amount);
+  const future = sum(insts.filter(i => i.m > L.m && !(N?.total?.inst && i.m === N.m)), i => i.amount);
   return { rows, by: Object.fromEntries(rows.map(r => [r.m, r])), last: L, next: N, stmtLeft: r2(L.bal - L.actual), unbilled: upTo, debt: r2(L.bal - L.actual + upTo), future, all: r2(L.bal - L.actual + upTo + future) };
 }
 /** Ekstredeki rakamlardan oran tahmini. Eksik alanlar için null döner. */
