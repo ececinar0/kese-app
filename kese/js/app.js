@@ -133,10 +133,7 @@ A.export = async kind => {
 };
 
 /** Kartın aylık toplam harcaması: önceden yazılmış harcamalar varsa içinde mi diye sorar */
-async function setTotal(id, m, txt) { const c = app.S.cards.find(c => c.id === id), r = app.k.cards[id].by[m], T = c.totals[m], n = parseNum(txt); if (!txt.trim()) return commit(s => { delete s.cards.find(c => c.id === id).totals[m]; }); if (!(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); }
-  let prev = T ? T.prev : true; const old = r2(r.entries.filter(e => e.date >= c.base.date).reduce((t, e) => t + e.amount, 0) + r.unbilled0);
-  if (!T && old) { const q = await choose(`Önceki ${num(old).replace(/,00$/, '')} TL bu tutarın içinde mi?`, [['in', 'Evet, toplamın içinde'], ['add', 'Hayır, toplama ekle']]); if (!q) return app.render(); prev = q === 'in'; }
-  const ids = new Set(r.entries.filter(e => !e.flow).map(e => e.id)); await commit(s => { s.cards.find(c => c.id === id).totals[m] = { amount: r2(n), prev, inst: T?.inst || false }; if (!T) s.spends.forEach(e => { if (ids.has(e.id)) e.mode = prev ? 'in' : 'add'; }); }); }
+async function setTotal(id, m, txt) { const n = parseNum(txt); if (!txt.trim()) return A.setTotal(id, m, null); if (!(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); } return A.setTotal(id, m, n); }
 /* ---- Olaylar ---- */
 document.addEventListener('toggle', e => { const f = e.target.dataset?.fold; if (f) app.ui.tabs['f' + f] = e.target.open; const pm = e.target.dataset?.pm; if (pm && e.target.isConnected) app.ui.planO[pm] = e.target.open; }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.big input, [data-pp]')) { e.preventDefault(); setTimeout(() => e.target.blur(), 60); } });
@@ -147,7 +144,6 @@ document.addEventListener('change', e => { const t = e.target, d = t.dataset;
   if (d.pp) { const [src, id, key] = JSON.parse(d.pp), n = parseNum(t.value), blank = !t.value.trim(); if (!blank && !(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); }
     commit(s => { if (src === 'card') { const p = s.cards.find(c => c.id === id).plan; blank ? delete p[key] : p[key] = r2(n); } else if (blank) return; else if (src === 'flow') { const f = s.flows.find(f => f.id === id); ((f.occ ||= {})[key] ||= {}).amount = r2(n); } else { const x = s.debts.find(d => d.id === id), row = x.plan.find(p => p.id === key), rem = E.debtInfo(x, today()).rows.find(p => p.id === key).rem; row.amount = r2(row.amount - rem + n); } }); }
   if (d.total) setTotal(d.total, d.m, t.value);
-  if (d.tinst) commit(s => { s.cards.find(c => c.id === d.tinst).totals[d.m].inst = t.checked; });
   if ('hide' in d) commit(s => { s.settings.hide = t.checked; });
   if ('hz' in d) commit(s => { s.settings.horizon = +t.value; });
   if (d.set) commit(s => { s.settings[d.set] = +t.value; });

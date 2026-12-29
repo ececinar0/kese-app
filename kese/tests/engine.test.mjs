@@ -85,3 +85,8 @@ test('şifreli kasa: doğru PIN açar, yanlış PIN açmaz, düz metin sızmaz',
   assert.ok(!JSON.stringify(v).includes('GizliIsim')); assert.equal((await open(v, 'sifre-1234')).people[0].name, 'GizliIsim'); await assert.rejects(open(v, '0000'));
   assert.equal(migrate({ v: 1, cards: [] }).settings.theme, 'auto');
 });
+test('Yazılan toplam kesindir; kayıt toplama eklenir, çıkarılır', () => {
+  const S = o => st({ spends: [{ id: 'a', cardId: 'k', date: '2027-01-10', amount: 100, desc: 'x', cat: 'diger', ...o }], insts: [{ id: 'i', cardId: 'k', desc: 't', total: 300, count: 3, date: '2027-01-08', out: { '2027-02': true } }], cards: [card({ totals: { '2027-02': { amount: 1000, prev: true, inst: false } } })] });
+  const g = o => { const s = S(o), r = E.cardLedger(s, s.cards[0], '2027-04', T).by['2027-02'], k = new E.Calc(s, T); const v = r.spend + r.instAdded; assert.equal(U.sum(k.spending('2027-02').filter(x => x.src !== 'Faiz' && x.card), x => x.amount), v); return v; };
+  assert.equal(g({ mode: 'in' }), 1000); assert.equal(g({ mode: 'add' }), 1100); assert.equal(g({ off: true }), 1000);
+});

@@ -87,13 +87,15 @@ export function accrue({ bal, min, pays, cut, due, next, r, late, flat }) {
   seg(next);
   return r2(i);
 }
+/** Kaydın aylık toplamdaki yeri: 'add' üstüne eklenir, 'in' yazılan toplamın içindedir, 'off' toplama katılmaz. */
+export const place = (e, T, m, kind) => { if (kind === 'spend') return e.off ? 'off' : T && e.mode === 'in' ? 'in' : 'add'; const o = e.out?.[m]; return o === 'off' ? 'off' : T && (o ?? (kind === 'flow' ? T.prev : T.inst)) ? 'in' : 'add'; };
 /** Kartın ekstre ekstre defteri. Gerçek ekstre girilen aylarda gerçek değer esas alınır, tahmin yanında saklanır. */
 export function cardLedger(S, c, upto, today) {
   const b = c.base, rows = [], last = upto < addM(b.m, 1) ? addM(b.m, 1) : upto;
   const ents = S.spends.filter(e => e.cardId === c.id).map(e => ({ ...e, m: stmtMonth(c, e.date) }));
   const subs = S.flows.filter(f => f.method === 'card' && f.cardId === c.id && f.kind === 'expense')
-    .flatMap(f => occurrences(f, last).filter(o => o.date >= (f.trackFrom || '')).map(o => ({ id: f.id, key: o.key, date: o.date, amount: o.planned, desc: f.name, cat: f.cat, m: stmtMonth(c, o.date), flow: true })));
-  const insts = S.insts.filter(i => i.cardId === c.id).flatMap(i => instPlan(i, c).map(p => ({ ...p, id: i.id, desc: i.desc, cat: i.cat, of: i.plan?.length || +i.count })));
+    .flatMap(f => occurrences(f, last).filter(o => o.date >= (f.trackFrom || '')).map(o => ({ id: f.id, key: o.key, date: o.date, amount: o.planned, desc: f.name, cat: f.cat, out: f.out, m: stmtMonth(c, o.date), flow: true })));
+  const insts = S.insts.filter(i => i.cardId === c.id).flatMap(i => instPlan(i, c).map(p => ({ ...p, id: i.id, desc: i.desc, cat: i.cat, out: i.out, of: i.plan?.length || +i.count })));
   let prev = null;
   for (let m = b.m; m <= last; m = addM(m, 1)) {
     const cut = cutDate(c, m), due = dueDate(c, m), next = cutDate(c, addM(m, 1)), real = c.real?.[m] || null;
@@ -104,13 +106,14 @@ export function cardLedger(S, c, upto, today) {
       row.entries = [...ents, ...subs].filter(e => e.m === m).sort((x, y) => x.date < y.date ? -1 : 1);
       row.inst = insts.filter(i => i.m === m); row.instSum = sum(row.inst, i => i.amount);
       const live = row.entries.filter(e => e.date >= b.date), u0 = m === addM(b.m, 1) ? r2(b.cur - b.stmt) : 0;
-      const isIn = e => T && (e.flow ? T.prev : e.mode === 'in');
-      const inn = sum(live.filter(isIn), e => e.amount), add = sum(live.filter(e => !isIn(e)), e => e.amount);
+      for (const e of row.entries) e.at = place(e, T, m, e.flow ? 'flow' : 'spend'); for (const i of row.inst) i.at = place(i, T, m, 'inst');
+      const isIn = e => e.at === 'in', instIn = sum(row.inst.filter(isIn), i => i.amount);
+      const inn = sum(live.filter(isIn), e => e.amount), add = sum(live.filter(e => e.at === 'add'), e => e.amount);
       row.unbilled0 = u0; row.total = T || null;
       row.spend = T ? r2(T.amount + add + (T.prev ? 0 : u0)) : r2(add + u0);
-      row.inSum = inn; row.over = T ? r2(Math.max(0, inn + (T.inst ? row.instSum : 0) - T.amount)) : 0;
-      row.detailless = T ? r2(Math.max(0, T.amount - inn - (T.prev ? u0 : 0) - (T.inst ? row.instSum : 0))) : 0;
-      row.instAdded = T?.inst ? 0 : row.instSum;
+      row.inSum = inn; row.over = T ? r2(Math.max(0, inn + instIn + (T.prev ? u0 : 0) - T.amount)) : 0;
+      row.detailless = T ? r2(Math.max(0, T.amount - inn - (T.prev ? u0 : 0) - instIn)) : 0;
+      row.instAdded = sum(row.inst.filter(i => i.at === 'add'), i => i.amount);
       row.carry = prev.rest;
       const { r, late } = rateFor(S, c, prev.m, prev.bal);
       row.rate = r;
@@ -139,9 +142,9 @@ export function cardLedger(S, c, upto, today) {
   }
   // bugünkü durum
   const li = Math.max(0, rows.findLastIndex(r => r.cut <= today)), L = rows[li], N = rows[li + 1];
-  const upTo = N ? (N.total ? N.spend : r2(N.unbilled0 + sum(N.entries.filter(e => e.date <= today && e.date >= b.date), e => e.amount))) : 0;
+  const upTo = N ? (N.total ? N.spend : r2(N.unbilled0 + sum(N.entries.filter(e => e.at !== 'off' && e.date <= today && e.date >= b.date), e => e.amount))) : 0;
   // Girilen toplama dahil taksitler dönem içi harcamada zaten var; ikinci kez sayılmaz
-  const future = sum(insts.filter(i => i.m > L.m && !(N?.total?.inst && i.m === N.m)), i => i.amount);
+  const future = sum(insts.filter(i => i.m > L.m && !(N && i.m === N.m && i.at !== 'add')), i => i.amount);
   return { rows, by: Object.fromEntries(rows.map(r => [r.m, r])), last: L, next: N, stmtLeft: r2(L.bal - L.actual), unbilled: upTo, debt: r2(L.bal - L.actual + upTo), future, all: r2(L.bal - L.actual + upTo + future) };
 }
 /** Ekstredeki tutarlardan oranlar. d1: kesim→son ödeme, d2: son ödeme→yeni kesim gün sayısı (accrue() ile aynı kural).
@@ -251,22 +254,22 @@ export class Calc {
     const memo = {}; this.month = m => memo[m] ||= orig(m);
     for (let i = 0, m = from; i < n; i++, m = addM(m, 1)) out.push(this.month(m));
     delete this.month; return out; }
-  /** Harcama analizi (nakit akışından bağımsız): kalem kalem tüketim. */
-  spending(m) {
+  /** Harcama analizi: kart harcamaları ait oldukları ekstre ayında sayılır. all: toplamdan çıkarılanlar da (off) gelir. */
+  spending(m, all) {
     const { S } = this, out = [];
-    for (const f of S.flows) if (f.kind === 'expense') {
-      if (f.method === 'card') { for (const o of occurrences(f, m)) if (ym(o.date) === m && o.date >= (f.trackFrom || '')) out.push({ cat: f.cat, amount: o.planned, name: f.name, src: 'Kart', date: o.date, card: f.cardId, ref: ['flowEdit', f.id] }); }
-    }
     for (const e of this.events) if ((e.kind === 'expense' || e.kind === 'loan') && e.bm === m) out.push({ cat: e.cat, amount: e.actual ?? e.planned, name: e.name, src: 'Nakit', date: e.date, plan: e.status !== 'done', ref: ['ev', e.src, e.id, e.key, e.status] });
-    for (const e of S.spends) if (ym(e.date) === m) out.push({ cat: e.cat, amount: e.amount, name: e.desc, src: 'Kart', date: e.date, card: e.cardId, ref: ['spend', e.id] });
     for (const c of S.cards) {
-      const r = this.cards[c.id].by[m];
-      for (const i of S.insts.filter(i => i.cardId === c.id)) for (const p of instPlan(i, c)) if (p.m === m) out.push({ cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m), card: c.id, ref: ['inst', i.id] });
+      const r = this.cards[c.id].by[m], T = r?.total, nm = `${c.bank} ${c.name}`.trim(), add = (kind, x, e) => { const at = place(e, T, m, kind); out.push({ card: c.id, in: at === 'in', off: at === 'off', ref: ['item', kind, e.id, c.id, m], ...x }); };
+      for (const e of S.spends) if (e.cardId === c.id && stmtMonth(c, e.date) === m) add('spend', { cat: e.cat, amount: e.amount, name: e.desc, src: 'Kart', date: e.date }, e);
+      for (const f of S.flows) if (f.kind === 'expense' && f.method === 'card' && f.cardId === c.id) for (const o of occurrences(f, addM(m, 1))) if (o.date >= (f.trackFrom || '') && stmtMonth(c, o.date) === m) add('flow', { cat: f.cat, amount: o.planned, name: f.name, src: 'Kart', date: o.date }, f);
+      for (const i of S.insts) if (i.cardId === c.id) for (const p of instPlan(i, c)) if (p.m === m) add('inst', { cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m) }, i);
       if (!r) continue;
-      if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${`${c.bank} ${c.name}`.trim()} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['total', c.id, m] });
-      if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${`${c.bank} ${c.name}`.trim()} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
+      const u0 = r.real && r.detailless ? 0 : r2((r.unbilled0 || 0) - sum(r.entries.filter(e => e.date < c.base.date), e => e.amount));
+      if (u0 > 0) out.push({ cat: 'detaysiz', amount: u0, name: 'Kart eklenirken yazılan harcama', src: 'Kart', date: c.base.date, card: c.id, ref: ['total', c.id, m] });
+      if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${nm} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['item', 'rest', '', c.id, m] });
+      if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${nm} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
     }
-    return out;
+    return all ? out : out.filter(x => !x.off);
   }
   byCat(m) { const t = {}; for (const x of this.spending(m)) t[x.cat || 'diger'] = r2((t[x.cat || 'diger'] || 0) + x.amount); return t; }
   budgets(m) { const t = this.byCat(m); return this.S.cats.filter(c => c.limit > 0).map(c => ({ c, used: t[c.id] || 0, limit: c.limit, pct: (t[c.id] || 0) / c.limit * 100 })); }
@@ -304,6 +307,7 @@ export function applyScenario(S0, sc, today) {
   const S = clone(S0), cur = ym(today); S._loans = loanPVs(S0, today);
   for (const c of S.cards) {
     const st = sc.cards?.[c.id]; if (!st) continue;
+    if (st.spend != null) for (const i of S.insts) if (i.cardId === c.id) delete i.out;
     if (st.spend != null) for (let m = cur, k = 0; k < 62; k++, m = addM(m, 1)) if (cutDate(c, m) > today && m > c.base.m) (c.totals ||= {})[m] = { amount: +st.spend, prev: true, inst: false };
     if (st.rate > 0) Object.assign(c, { rateMode: 'manual', rate: +st.rate, lateRate: r2(+st.rate + .3) });
     if (st.mode === 'plan') continue;
