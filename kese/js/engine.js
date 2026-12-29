@@ -47,16 +47,9 @@ export function loanInfo(f, today) {
 
 /* ---------- Kredi kartı ---------- */
 export const minRateForLimit = l => l > 200000 ? 40 : l > 100000 ? 30 : 20;
-export function rateFor(S, card, m, bal) {
-  const T = [...(S.settings.tiers || [])].sort((a, b) => a.from < b.from ? -1 : 1);
-  const t = T.filter(x => x.from <= m).at(-1) || T[0];
-  const own = card.rateMode !== 'tcmb', w = { r: +card.rate || 0, late: +card.lateRate || +card.rate || 0 };
-  if (!t) return own ? w : { r: 0, late: 0 };
-  // Yasal üst oranı 1 puandan fazla aşan kart oranı hatalı girilmiştir; yerine yasal oran kullanılır
-  if (own && w.r <= Math.max(...t.r) + 1) return w;
-  const i = bal < t.t1 ? 0 : bal <= t.t2 ? 1 : 2;
-  return { r: +t.r[i], late: +t.late[i], ...(own && { bad: w.r }) };
-}
+/** Karttaki sabit aylık oran; ekstre gelince kullanıcı onayıyla güncellenir. */
+export const RATE = 4.25, LATE = 4.55;
+export const rateFor = (S, card) => { const r = card.rate == null || card.rate === '' ? RATE : +card.rate; return { r, late: card.lateRate == null || card.lateRate === '' ? r2(r + .3) : +card.lateRate }; };
 export const cutDate = (c, m) => c.real?.[m]?.cut || dateIn(m, c.cutDay);
 export const dueDate = (c, m) => c.real?.[m]?.due || dateIn(+c.dueDay > +c.cutDay ? m : addM(m, 1), c.dueDay);
 export function stmtMonth(c, d) { const m = ym(d); return d <= cutDate(c, m) ? m : addM(m, 1); }
@@ -310,7 +303,7 @@ export function applyScenario(S0, sc, today) {
     const st = sc.cards?.[c.id]; if (!st) continue;
     if (st.spend != null) for (const i of S.insts) if (i.cardId === c.id) delete i.out;
     if (st.spend != null) for (let m = cur, k = 0; k < 62; k++, m = addM(m, 1)) if (cutDate(c, m) > today && m > c.base.m) (c.totals ||= {})[m] = { amount: +st.spend, prev: true, inst: false };
-    if (st.rate > 0) Object.assign(c, { rateMode: 'manual', rate: +st.rate, lateRate: r2(+st.rate + .3) });
+    if (st.rate > 0) Object.assign(c, { rate: +st.rate, lateRate: r2(+st.rate + .3) });
     if (st.mode === 'plan') continue;
     const from = st.from && st.from > cur ? st.from : '0000-00';
     if (st.mode !== 'custom') for (const m of Object.keys(c.plan || {})) if (m >= from && dueDate(c, m) >= today) delete c.plan[m];

@@ -45,6 +45,8 @@ export function migrate(s) {
     if (!out.flows.some(f => f.cat === 'burs')) out.cats = out.cats.filter(c => c.id !== 'burs');
     for (const c of e.cats.filter(c => c.type === 'income')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);
   }
+  // Oran sabittir. Otomatik (yasal) oranda ya da hatalı yüksek oranda kalan kartlar %4,25 ile başlar.
+  if (!s.rate425) { for (const c of out.cards) { if (c.rateMode === 'tcmb' || !(c.rate > 0) || c.rate > 5.1) Object.assign(c, { rate: 4.25, lateRate: 4.55 }); delete c.rateMode; delete c.rateAuto; } out.rate425 = true; }
   if (!s.totInst) { for (const c of out.cards) for (const t of Object.values(c.totals || {})) t.inst = true; out.totInst = true; } // yazılan toplam taksitleri de kapsar
   if (!out.accounts.length) out.accounts = e.accounts;
   for (const c of e.cats.filter(c => c.type === 'system')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);

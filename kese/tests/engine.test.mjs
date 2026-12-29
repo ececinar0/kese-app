@@ -69,7 +69,6 @@ const x = E.solveRates({ prev: 30000, paid: 10000, interest: 850, tax: 255, bal:
   const y = E.solveRates({ prev: 15000, paid: 2000, prevMin: 6000, interest: a, late: l, d1, d2 }); assert.deepEqual([y.rate, y.lateRate, y.lateEst], [4, 4.6, false]);
   const r = E.impliedRate(1000, 100, 12); assert.ok(Math.abs(100 * (1 - (1 + r) ** -12) / r - 1000) < 1e-6);
 });
-test('TCMB dilimi ayın tarifesine göre seçilir', () => { const S = st(), c = card({ rateMode: 'tcmb' }); assert.equal(E.rateFor(S, c, '2026-12', 35000).r, 3.58); assert.equal(E.rateFor(S, c, '2027-01', 35000).r, 3.08); });
 test('senaryo asıl veriyi değiştirmez; asgari ödeme daha çok faiz doğurur', () => {
   const S = st({ accounts: [acc], cards: [card()], flows: [{ id: 'l', kind: 'expense', name: 'Kredi', loan: { principal: 10000 }, amount: 1000, method: 'account', trackFrom: '2027-01-01', sch: { type: 'limited', start: '2027-01-20', count: 12, every: 1 }, occ: {} }] }), b4 = JSON.stringify(S);
   const run = sc => E.simulate(E.applyScenario(S, sc, T), T, 24), a = run({}), m = run({ cards: { k: { mode: 'min' } } }), c = run({ items: [{ type: 'loanClose', flowId: 'l', date: '2027-03-01' }] });
@@ -104,7 +103,4 @@ test('Kalan para sonraki aya eklenmez; erken yapılan kart ödemesi son ödeme a
   const k = new E.Calc(s, T), d = k.cards.k.rows[0].due.slice(0, 7), f = k.forecast(6);
   for (const x of f) assert.equal(x.close, x.m === d ? 20200 : 53200); assert.equal(k.cash, 17000);
 });
-test('Yasal sınırı çok aşan kart oranı hesaba girmez', () => {
-  const tiers = [{ from: '2026-12', t1: 40000, t2: 200000, r: [3.08, 3.58, 4.08], late: [3.38, 3.88, 4.38] }], f = rate => E.rateFor({ settings: { tiers } }, { rateMode: 'manual', rate, lateRate: rate + .3 }, '2027-01', 53000);
-  assert.equal(f(4.25).r, 4.25); assert.deepEqual(f(7.5), { r: 3.58, late: 3.88, bad: 7.5 });
-});
+test('Kart oranı sabittir; yoksa %4,25', () => { assert.deepEqual(E.rateFor({}, {}), { r: 4.25, late: 4.55 }); assert.deepEqual(E.rateFor({}, { rate: 7.5, lateRate: 7.8 }), { r: 7.5, late: 7.8 }); });
