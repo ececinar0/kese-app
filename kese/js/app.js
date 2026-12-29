@@ -17,7 +17,7 @@ function theme(t = ls.get('kese-t') || 'auto', acc = ls.get('kese-a') || '') {
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => theme());
 
 /* ---- Çizim ---- */
-const ROUTES = { ozet: V.ozet, plan: V.plan, ay: V.ay, kartlar: V.kartlar, kart: V.kart, islemler: V.islemler, kisiler: V.kisiler, kisi: V.kisi, varliklar: V.varliklar, simulasyon: V.simulasyon, senaryo: V.senaryo, raporlar: V.raporlar, butce: V.butce, ayarlar: V.ayarlar };
+const ROUTES = { ozet: V.ozet, plan: V.plan, ay: V.ay, harcama: V.harcama, kartlar: V.kartlar, kart: V.kart, islemler: V.islemler, kisiler: V.kisiler, kisi: V.kisi, varliklar: V.varliklar, simulasyon: V.simulasyon, senaryo: V.senaryo, raporlar: V.raporlar, butce: V.butce, ayarlar: V.ayarlar };
 const PARENT = { ay: 'plan', kart: 'kartlar', kisi: 'kisiler', senaryo: 'simulasyon' }; let route = ['ozet'], lastR = '';
 app.go = to => { const nx = to.split('/');
   if (route[0] === 'senaryo' && app.ui.sc?.dirty && nx[0] !== 'senaryo') { closeAll(); return A.scLeave(to); }
@@ -101,12 +101,14 @@ async function setTotal(id, m, txt) { const c = app.S.cards.find(c => c.id === i
   if (!T && old) { const q = await choose(`Önceki ${num(old).replace(/,00$/, '')} TL bu tutarın içinde mi?`, [['in', 'Evet, toplamın içinde'], ['add', 'Hayır, toplama ekle']]); if (!q) return app.render(); prev = q === 'in'; }
   const ids = new Set(r.entries.filter(e => !e.flow).map(e => e.id)); await commit(s => { s.cards.find(c => c.id === id).totals[m] = { amount: r2(n), prev, inst: T?.inst || false }; if (!T) s.spends.forEach(e => { if (ids.has(e.id)) e.mode = prev ? 'in' : 'add'; }); }); }
 /* ---- Olaylar ---- */
-document.addEventListener('toggle', e => { const f = e.target.dataset?.fold; if (f) app.ui.tabs['f' + f] = e.target.open; }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.big input')) { e.preventDefault(); setTimeout(() => e.target.blur(), 60); } });
+document.addEventListener('toggle', e => { const f = e.target.dataset?.fold; if (f) app.ui.tabs['f' + f] = e.target.open; const pm = e.target.dataset?.pm; if (pm && e.target.isConnected) app.ui.planO[pm] = e.target.open; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.big input, [data-pp]')) { e.preventDefault(); setTimeout(() => e.target.blur(), 60); } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const f = A[b.dataset.a]; if (f) Promise.resolve().then(() => f(...JSON.parse(b.dataset.x || '[]'))).catch(x => { console.error(x); toast(x.message || 'İşlem tamamlanamadı.'); }); });
 document.addEventListener('change', e => { const t = e.target, d = t.dataset;
   if ('month' in d) { if (t.value === 'all') { app.ui.all = true; app.render(); } else A.month(t.value); }
   if (d.plan) { const n = parseNum(t.value); if (t.value.trim() && !(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); } commit(s => { const p = s.cards.find(c => c.id === d.plan).plan; t.value.trim() ? p[d.m] = r2(n) : delete p[d.m]; }); }
+  if (d.pp) { const [src, id, key] = JSON.parse(d.pp), n = parseNum(t.value), blank = !t.value.trim(); if (!blank && !(n >= 0)) { toast('Geçerli bir tutar yaz.'); return app.render(); }
+    commit(s => { if (src === 'card') { const p = s.cards.find(c => c.id === id).plan; blank ? delete p[key] : p[key] = r2(n); } else if (blank) return; else if (src === 'flow') { const f = s.flows.find(f => f.id === id); ((f.occ ||= {})[key] ||= {}).amount = r2(n); } else { const x = s.debts.find(d => d.id === id), row = x.plan.find(p => p.id === key), rem = E.debtInfo(x, today()).rows.find(p => p.id === key).rem; row.amount = r2(row.amount - rem + n); } }); }
   if (d.total) setTotal(d.total, d.m, t.value);
   if (d.tinst) commit(s => { s.cards.find(c => c.id === d.tinst).totals[d.m].inst = t.checked; });
   if ('hide' in d) commit(s => { s.settings.hide = t.checked; });

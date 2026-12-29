@@ -1,6 +1,6 @@
 // Şifreli yerel depolama: PIN → PBKDF2 → AES-GCM. Veri anahtarı rastgeledir, PIN değişince yalnızca o yeniden sarılır.
 import { ym, todayISO } from './util.js';
-export const VERSION = 3, ITER = 600000;
+export const VERSION = 4, ITER = 600000;
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -26,7 +26,7 @@ export const DEFAULT_CATS = [
 ].map(([id, name, type, color]) => ({ id, name, type, color, limit: 0 }));
 export const HOME = [['odeme', 'Ödemeler'], ['gelir', 'Gelirler'], ['uyari', 'Uyarılar'], ['serit', 'Gelecek aylar'], ['varlik', 'Varlık ve borç'], ['grafik', 'Grafik'], ['kartlar', 'Kartlar'], ['butce', 'Bütçe'], ['hedef', 'Hedefler']];
 const homeDef = () => HOME.map(([id]) => ({ id, on: id === 'odeme' || id === 'gelir' }));
-export const NAV = [['ozet', 'Özet'], ['kartlar', 'Kartlar'], ['islemler', 'Gelir / Gider'], ['kisiler', 'Alacak / Verecek'], ['varliklar', 'Hesap ve birikim'], ['plan', 'Gelecek aylar'], ['butce', 'Bütçe'], ['simulasyon', 'Simülasyon'], ['raporlar', 'Raporlar']];
+export const NAV = [['ozet', 'Özet'], ['plan', 'Ödeme planı'], ['harcama', 'Harcamalar'], ['kartlar', 'Kartlar'], ['islemler', 'Gelir / Gider'], ['kisiler', 'Alacak / Verecek'], ['varliklar', 'Hesap ve birikim'], ['butce', 'Bütçe'], ['simulasyon', 'Simülasyon'], ['raporlar', 'Raporlar']];
 // TCMB azami oranları (aylık %). Ayarlar'dan düzenlenir; yeni ay için satır eklenir.
 export const TIERS = [{ from: '2026-12', t1: 30000, t2: 180000, r: [3.08, 3.58, 4.08], late: [3.38, 3.88, 4.38] }, { from: '2027-01', t1: 40000, t2: 200000, r: [3.08, 3.58, 4.08], late: [3.38, 3.88, 4.38] }];
 export const emptyState = (today = todayISO()) => ({
@@ -40,6 +40,7 @@ export function migrate(s) {
   if (s.v > VERSION) throw new Error('Bu veri daha yeni bir sürümle oluşturulmuş. Önce uygulamayı güncelleyin.');
   const e = JSON.parse(JSON.stringify(emptyState())), out = { ...e, ...s, settings: { ...e.settings, ...s.settings }, v: VERSION };
   if (!(s.v >= 2)) { out.settings.home = e.settings.home; out.settings.nav = e.settings.nav; }
+  if (!(s.v >= 4)) out.settings.nav = e.settings.nav; // yeni Harcamalar ve Ödeme planı menüde görünsün
   if (!(s.v >= 3)) { // temel gelir türleri; kullanılan eski tür korunur
     if (!out.flows.some(f => f.cat === 'burs')) out.cats = out.cats.filter(c => c.id !== 'burs');
     for (const c of e.cats.filter(c => c.type === 'income')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);

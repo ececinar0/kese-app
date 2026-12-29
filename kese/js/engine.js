@@ -214,7 +214,7 @@ export class Calc {
     }
     for (const c of S.cards) for (const r of this.cards[c.id].rows) {
       const name = `${c.bank} ${c.name}`.trim() + ' ödemesi', base = { src: 'card', id: c.id, key: r.m, kind: 'card', dir: -1, name, cat: null };
-      for (const p of r.pays) add({ ...base, pid: p.id, date: p.date, planned: p.amount, actual: p.amount, acc: p.acc }, true);
+      r.pays.forEach((p, i) => add({ ...base, pid: p.id, date: p.date, planned: c.planned?.[r.m] == null ? p.amount : i ? 0 : c.planned[r.m], actual: p.amount, acc: p.acc }, true));
       if (r.pend > 0) add({ ...base, date: r.due, planned: r.pend, actual: null, acc: c.accId, est: !r.real && !r.isBase }, false);
       // Vadesi geçmiş ve yapılmamış kart ödemesi nakit tahminine girmez; borç faiziyle sonraki ekstreye devreder.
     }
@@ -255,16 +255,16 @@ export class Calc {
   spending(m) {
     const { S } = this, out = [];
     for (const f of S.flows) if (f.kind === 'expense') {
-      if (f.method === 'card') { for (const o of occurrences(f, m)) if (ym(o.date) === m && o.date >= (f.trackFrom || '')) out.push({ cat: f.cat, amount: o.planned, name: f.name, src: 'Kart', date: o.date }); }
+      if (f.method === 'card') { for (const o of occurrences(f, m)) if (ym(o.date) === m && o.date >= (f.trackFrom || '')) out.push({ cat: f.cat, amount: o.planned, name: f.name, src: 'Kart', date: o.date, card: f.cardId, ref: ['flowEdit', f.id] }); }
     }
-    for (const e of this.events) if ((e.kind === 'expense' || e.kind === 'loan') && e.bm === m) out.push({ cat: e.cat, amount: e.actual ?? e.planned, name: e.name, src: 'Nakit', date: e.date, plan: e.status !== 'done' });
-    for (const e of S.spends) if (ym(e.date) === m) out.push({ cat: e.cat, amount: e.amount, name: e.desc, src: 'Kart', date: e.date });
+    for (const e of this.events) if ((e.kind === 'expense' || e.kind === 'loan') && e.bm === m) out.push({ cat: e.cat, amount: e.actual ?? e.planned, name: e.name, src: 'Nakit', date: e.date, plan: e.status !== 'done', ref: ['ev', e.src, e.id, e.key, e.status] });
+    for (const e of S.spends) if (ym(e.date) === m) out.push({ cat: e.cat, amount: e.amount, name: e.desc, src: 'Kart', date: e.date, card: e.cardId, ref: ['spend', e.id] });
     for (const c of S.cards) {
       const r = this.cards[c.id].by[m];
-      for (const i of S.insts.filter(i => i.cardId === c.id)) for (const p of instPlan(i, c)) if (p.m === m) out.push({ cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m) });
+      for (const i of S.insts.filter(i => i.cardId === c.id)) for (const p of instPlan(i, c)) if (p.m === m) out.push({ cat: i.cat, amount: p.amount, name: `${i.desc} ${p.n}/${i.plan?.length || i.count}`, src: 'Taksit', date: cutDate(c, m), card: c.id, ref: ['inst', i.id] });
       if (!r) continue;
-      if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${c.name} detaysız harcama`, src: 'Kart', date: r.cut });
-      if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${c.name} faiz ve vergi`, src: 'Faiz', date: r.cut, est: !r.real });
+      if (r.detailless > 0) out.push({ cat: 'detaysiz', amount: r.detailless, name: `${`${c.bank} ${c.name}`.trim()} toplamından kalan`, src: 'Kart', date: r.cut, card: c.id, ref: ['total', c.id, m] });
+      if (r.interest + r.tax > 0) out.push({ cat: 'faiz', amount: r2(r.interest + r.tax), name: `${`${c.bank} ${c.name}`.trim()} faiz ve vergi`, src: 'Faiz', date: r.cut, card: c.id, ref: ['why', c.id, m], est: !r.real });
     }
     return out;
   }
