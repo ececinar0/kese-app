@@ -1,1 +1,1 @@
-self.KESE_VERSION = '2.9.1';
+self.KESE_VERSION = '2.9.2';
