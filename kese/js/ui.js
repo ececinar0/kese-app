@@ -20,7 +20,7 @@ export function sheet(title, body, { wide, onClose } = {}) {
   const d = h(`<dialog class="sheet${wide ? ' wide' : ''}" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button type="button" class="icb" data-close aria-label="Kapat">${icon('x')}</button></header><div class="sb"></div></dialog>`);
   const sb = d.querySelector('.sb'); typeof body === 'string' ? sb.innerHTML = body : sb.append(body);
   d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); });
-  d.addEventListener('close', () => { d.remove(); onClose?.(); });
+  d.addEventListener('close', () => { const t = d.querySelector('.toast'); if (t) ([...document.querySelectorAll('dialog[open]')].at(-1) || document.body).append(t); d.remove(); onClose?.(); });
   document.body.append(d); d.showModal(); return d;
 }
 export const closeAll = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -46,7 +46,7 @@ export function form({ title, fields, value = {}, save, del, delLabel = 'Sil', s
     if (f.t === 'rows') return `<div class="rows" data-rows="${f.k}"></div>`;
     if (f.t === 'money' || f.t === 'num') return `<input ${a} inputmode="decimal" autocomplete="off" value="${esc(fmt(f, x))}" placeholder="${esc(f.ph || (f.t === 'money' ? '0,00' : ''))}">`;
     const T = { date: 'date', month: 'month', color: 'color', pass: 'password' }[f.t] || 'text';
-    return `<input ${a} type="${T}" value="${esc(x)}" placeholder="${esc(f.ph || '')}" ${f.t === 'pass' ? `autocomplete="${f.ac || 'new-password'}"` : 'autocomplete="off"'} ${T === 'month' ? 'pattern="[0-9]{4}-[0-9]{2}"' : ''} maxlength="${f.t === 'pass' ? 128 : 120}">`;
+    return `<input ${a} type="${T}" value="${esc(x)}" placeholder="${esc(f.ph || '')}" ${f.t === 'pass' ? `autocomplete="${f.ac || 'new-password'}"${f.num ? ' inputmode="numeric"' : ''}` : 'autocomplete="off"'} ${T === 'month' ? 'pattern="[0-9]{4}-[0-9]{2}"' : ''} maxlength="${f.t === 'pass' ? 128 : 120}">`;
   };
   const one = (f, i) => f.t === 'info' ? `<div class="fi" data-f="${i}"></div>` : `<div class="fd${f.half ? ' half' : ''}" data-f="${i}">${f.t === 'check' ? '' : f.t === 'seg' || f.t === 'rows' ? `<span class="lb">${esc(f.l)}</span>` : `<label for="${id}${f.k}">${esc(f.l)}</label>`}${inp(f)}${f.h ? `<small>${f.h}</small>` : ''}</div>`, adv = fields.some(f => f.adv);
   const el = h(`<form novalidate>${fields.map((f, i) => f.adv ? '' : one(f, i)).join('')}${adv ? `<details class="adv"><summary>Diğer ayarlar</summary><div class="ag">${fields.map((f, i) => f.adv ? one(f, i) : '').join('')}</div></details>` : ''}<div class="live"></div><p class="err" role="alert"></p><div class="acts">${del ? `<button type="button" class="btn ghost bad" data-del>${delLabel}</button>` : ''}${extra ? `<button type="button" class="btn ghost" data-ex>${extra.label}</button>` : ''}<button class="btn pri">${saveLabel}</button></div></form>`);

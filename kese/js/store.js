@@ -1,6 +1,6 @@
 // Şifreli yerel depolama: PIN → PBKDF2 → AES-GCM. Veri anahtarı rastgeledir, PIN değişince yalnızca o yeniden sarılır.
 import { ym, todayISO } from './util.js';
-export const VERSION = 2, ITER = 600000;
+export const VERSION = 3, ITER = 600000;
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
 const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -20,7 +20,7 @@ export async function open(o, pass) {
 }
 
 export const DEFAULT_CATS = [
-  ['maas', 'Maaş', 'income', '#0aac23'], ['burs', 'Burs', 'income', '#338ced'], ['ekgelir', 'Ek gelir', 'income', '#00a888'],
+  ['maas', 'Maaş', 'income', '#0aac23'], ['prim', 'Prim', 'income', '#6a4ce2'], ['kirag', 'Kira geliri', 'income', '#338ced'], ['ekgelir', 'Ek gelir', 'income', '#00a888'], ['digerg', 'Diğer', 'income', '#808a94'],
   ['kira', 'Kira', 'expense', '#257de0'], ['fatura', 'Faturalar', 'expense', '#f47230'], ['abonelik', 'Abonelikler', 'expense', '#6a4ce2'], ['market', 'Market', 'expense', '#008a17'], ['yemek', 'Yeme içme', 'expense', '#f2a600'], ['ulasim', 'Ulaşım', 'expense', '#00b894'], ['saglik', 'Sağlık', 'expense', '#ec4647'], ['spor', 'Spor', 'expense', '#ee7fac'], ['giyim', 'Giyim', 'expense', '#9887ef'], ['kredi', 'Kredi', 'expense', '#0f4a96'], ['diger', 'Diğer', 'expense', '#808a94'],
   ['faiz', 'Faiz ve vergi', 'system', '#dc3c3d'], ['detaysiz', 'Detaysız kart harcaması', 'system', '#9aa5ae'],
 ].map(([id, name, type, color]) => ({ id, name, type, color, limit: 0 }));
@@ -40,6 +40,10 @@ export function migrate(s) {
   if (s.v > VERSION) throw new Error('Bu veri daha yeni bir sürümle oluşturulmuş. Önce uygulamayı güncelleyin.');
   const e = JSON.parse(JSON.stringify(emptyState())), out = { ...e, ...s, settings: { ...e.settings, ...s.settings }, v: VERSION };
   if (!(s.v >= 2)) { out.settings.home = e.settings.home; out.settings.nav = e.settings.nav; }
+  if (!(s.v >= 3)) { // temel gelir türleri; kullanılan eski tür korunur
+    if (!out.flows.some(f => f.cat === 'burs')) out.cats = out.cats.filter(c => c.id !== 'burs');
+    for (const c of e.cats.filter(c => c.type === 'income')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);
+  }
   if (!out.accounts.length) out.accounts = e.accounts;
   for (const c of e.cats.filter(c => c.type === 'system')) if (!out.cats.some(x => x.id === c.id)) out.cats.push(c);
   for (const h of e.settings.home) if (!out.settings.home.some(x => x.id === h.id)) out.settings.home.push(h);

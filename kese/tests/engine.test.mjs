@@ -71,6 +71,11 @@ test('senaryo asıl veriyi değiştirmez; asgari ödeme daha çok faiz doğurur'
   const run = sc => E.simulate(E.applyScenario(S, sc, T), T, 24), a = run({}), m = run({ cards: { k: { mode: 'min' } } }), c = run({ items: [{ type: 'loanClose', flowId: 'l', date: '2027-03-01' }] });
   assert.equal(JSON.stringify(S), b4); assert.ok(m.interest > a.interest); assert.equal(m.end === null || m.end > a.end, true); assert.ok(c.loanInt < a.loanInt && c.loanInt > 0); assert.equal(c.end, '2027-02'); assert.equal(a.end, '2027-12');
 });
+test('ayın 31i kısa aylarda son güne iner, sonra 31e döner', () => { assert.deepEqual(E.occurrences({ amount: 1, sch: { type: 'monthly', start: '2027-02-28', day: 31, every: 1 } }, '2027-04').map(o => o.date), ['2027-02-28', '2027-03-31', '2027-04-30']); });
+test('gelir türleri: kullanılmayan burs kalkar, kullanılan korunur', () => {
+  const old = [{ id: 'burs', name: 'Burs', type: 'income' }, { id: 'maas', name: 'Maaş', type: 'income' }], ids = f => migrate({ v: 2, cats: [...old], flows: f }).cats.filter(c => c.type === 'income').map(c => c.id);
+  assert.deepEqual(ids([]), ['maas', 'prim', 'kirag', 'ekgelir', 'digerg']); assert.ok(ids([{ cat: 'burs' }]).includes('burs'));
+});
 test('şifreli kasa: doğru PIN açar, yanlış PIN açmaz, düz metin sızmaz', async () => {
   const S = st({ people: [{ id: 'p', name: 'GizliIsim' }] }), v = await seal(S, 'sifre-1234', 1000);
   assert.ok(!JSON.stringify(v).includes('GizliIsim')); assert.equal((await open(v, 'sifre-1234')).people[0].name, 'GizliIsim'); await assert.rejects(open(v, '0000'));

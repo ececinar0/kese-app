@@ -17,7 +17,7 @@ export function occurrences(f, to) {
   else {
     const every = +s.every || 1, max = s.type === 'limited' ? +s.count || 1 : 1200;
     for (let n = 0; n < max; n++) {
-      const d = addMonthsToDate(s.start, n * every);
+      const d = s.day ? dateIn(addM(ym(s.start), n * every), s.day) : addMonthsToDate(s.start, n * every);
       if (ym(d) > to || (s.end && d > s.end)) break;
       push(d, d, amt(d), n + 1);
     }
